@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { sortDebtsByRemaining } from '../../../shared/claim'
 
 import { Card } from '#/components/ui/card'
-import { formatK } from '#/lib/app-data'
+import { useMoneyFormat } from '#/lib/use-transaction-currency'
 import { cn } from '#/lib/utils'
 
 import type { Debt } from '#/lib/app-data'
@@ -19,6 +19,7 @@ export function DebtsCard({
   debts: Debt[]
   className?: string
 }) {
+  const money = useMoneyFormat()
   const open = sortDebtsByRemaining(debts.filter((debt) => !debt.archived))
   if (open.length === 0) return null
 
@@ -57,7 +58,7 @@ export function DebtsCard({
                     youOwe ? 'text-coral-deep' : 'text-palm',
                   )}
                 >
-                  {formatK(debt.remaining)}
+                  {money(debt.remaining)}
                 </span>
                 <ChevronRight className="size-4 text-sea-ink-soft transition-transform group-hover:translate-x-0.5" />
               </Link>

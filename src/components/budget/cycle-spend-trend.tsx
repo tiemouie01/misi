@@ -9,6 +9,7 @@ import {
   CycleSpendChart,
   paceSentence,
 } from '#/components/charts/cycle-spend-chart'
+import { useMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { Id } from '../../../convex/_generated/dataModel'
 
@@ -27,6 +28,7 @@ export function CycleSpendTrend({
   )
   // The server never has this query's data, so wait for hydration to match.
   const hydrated = useHydrated()
+  const formatMoney = useMoneyFormat()
   if (!data || !hydrated) return <div className="h-64" aria-busy="true" />
   if (plan <= 0) {
     return (
@@ -50,7 +52,7 @@ export function CycleSpendTrend({
   return (
     <div className="grid gap-3 px-1">
       <p className="text-sm text-sea-ink">
-        {paceSentence({ spend, plan, closed })}
+        {paceSentence({ spend, plan, closed, formatMoney })}
       </p>
       <CycleSpendChart
         spend={spend}

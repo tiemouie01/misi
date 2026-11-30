@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#/components/ui/dialog'
+import { useMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { PaceTone } from '#/components/charts/cycle-spend-chart'
 import type { CycleSpend } from '../../../shared/cycle-spend'
@@ -30,13 +31,14 @@ export function SpendingSheet({
   plan: number
   tone: PaceTone
 }) {
+  const formatMoney = useMoneyFormat()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent sheet>
         <DialogHeader>
           <DialogTitle>Spending this cycle</DialogTitle>
           <DialogDescription>
-            {paceSentence({ spend, plan, closed: false })}
+            {paceSentence({ spend, plan, closed: false, formatMoney })}
           </DialogDescription>
         </DialogHeader>
         <CycleSpendChart spend={spend} plan={plan} tone={tone} />

@@ -1,5 +1,5 @@
 import { Card } from '#/components/ui/card'
-import { formatK } from '#/lib/app-data'
+import { useMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { Debt } from '#/lib/app-data'
 
@@ -9,6 +9,7 @@ function people(count: number) {
 
 /** What you owe, straight on the ground, with owed-to-you and counts beside. */
 export function DebtsSummary({ debts }: { debts: Debt[] }) {
+  const money = useMoneyFormat()
   const open = debts.filter((debt) => !debt.archived)
   const owing = open.filter((debt) => debt.direction === 'you_owe')
   const owed = open.filter((debt) => debt.direction === 'owed_to_you')
@@ -23,7 +24,7 @@ export function DebtsSummary({ debts }: { debts: Debt[] }) {
           You owe in total
         </h2>
         <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
-          {formatK(youOwe)}
+          {money(youOwe)}
         </p>
         <p className="text-sm text-sea-ink-soft">
           {youOwe > 0
@@ -37,7 +38,7 @@ export function DebtsSummary({ debts }: { debts: Debt[] }) {
           Owed to you
         </h2>
         <p className="text-2xl leading-tight font-extrabold tabular-nums sm:text-[2rem]">
-          {formatK(owedToYou)}
+          {money(owedToYou)}
         </p>
         <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">
           {owedToYou > 0 ? `From ${people(owed.length)}` : 'Nobody owes you'}

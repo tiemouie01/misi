@@ -59,11 +59,14 @@ import {
 import {
   canDeleteTransaction,
   canMutateTransaction,
-  formatK,
   mapAccount,
   resolveQuickAddDefaults,
 } from '#/lib/app-data'
 import { resolveCategoryColor, resolveCategoryIcon } from '#/lib/categories'
+import {
+  useMoneyFormat,
+  useTransactionMoney,
+} from '#/lib/use-transaction-currency'
 import { mapDebt } from '#/lib/debts'
 import { formatAmountInput, parseAmount } from '#/lib/onboarding-data'
 import { errorMessage } from '#/lib/error-message'
@@ -145,6 +148,8 @@ function ManageAction({
 
 function DebtDetailPage() {
   const { debtId } = Route.useParams()
+  const money = useMoneyFormat()
+  const transactionMoney = useTransactionMoney()
   const queryClient = useQueryClient()
   const { data } = useSuspenseQuery(bootstrapQuery)
   const { data: detail } = useSuspenseQuery(
@@ -388,7 +393,7 @@ function DebtDetailPage() {
             {youOwe ? 'You still owe' : 'Still owed to you'}
           </h2>
           <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
-            {formatK(debt.remaining)}
+            {money(debt.remaining)}
           </p>
           {debt.openingBalance > 0 && (
             <Progress
@@ -403,9 +408,9 @@ function DebtDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="text-sm text-sea-ink-soft tabular-nums">
               {debt.openingBalance > 0
-                ? `${formatK(paidSoFar)} ${youOwe ? 'paid back' : 'paid to you'} · `
+                ? `${money(paidSoFar)} ${youOwe ? 'paid back' : 'paid to you'} · `
                 : ''}
-              Started at {formatK(debt.openingBalance)}
+              Started at {money(debt.openingBalance)}
             </p>
             {debt.archived ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink dark:bg-lagoon-deep/12">
@@ -438,7 +443,7 @@ function DebtDetailPage() {
                 </span>
                 <p className="font-bold text-sea-ink">Nothing recorded yet</p>
                 <p className="max-w-xs text-sm text-sea-ink-soft">
-                  It started at {formatK(debt.openingBalance)}. Payments you add
+                  It started at {money(debt.openingBalance)}. Payments you add
                   will show here.
                 </p>
               </div>
@@ -484,7 +489,12 @@ function DebtDetailPage() {
                         </span>
                       </span>
                       <span className="shrink-0 text-right text-[0.95rem] font-bold whitespace-nowrap text-sea-ink tabular-nums">
-                        {formatK(transaction.amount)}
+                        {transactionMoney.format(
+                          transactionMoney.convert(
+                            transaction.amount,
+                            transaction.fxRate,
+                          ),
+                        )}
                       </span>
                     </>
                   )
@@ -671,7 +681,7 @@ function DebtDetailPage() {
             <AlertDialogTitle>Merge {debt.name} into…</AlertDialogTitle>
             <AlertDialogDescription>
               {mergeTarget
-                ? `${debt.name}'s movements and ${formatK(debt.openingBalance)} opening balance will move to ${mergeTarget.name}, bringing its remaining to ${formatK(mergeTarget.remaining + debt.remaining)}. ${debt.name} is then deleted.`
+                ? `${debt.name}'s movements and ${money(debt.openingBalance)} opening balance will move to ${mergeTarget.name}, bringing its remaining to ${money(mergeTarget.remaining + debt.remaining)}. ${debt.name} is then deleted.`
                 : `Pick another ${debt.direction === 'you_owe' ? 'you owe' : 'owed to you'} debt. ${debt.name}'s movements and balance will move there, and ${debt.name} is then deleted.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -690,7 +700,7 @@ function DebtDetailPage() {
               <SelectContent>
                 {mergeTargets.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {item.name} · {formatK(item.remaining)}
+                    {item.name} · {money(item.remaining)}
                   </SelectItem>
                 ))}
               </SelectContent>

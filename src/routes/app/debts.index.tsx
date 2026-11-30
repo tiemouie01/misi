@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
+import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { AppProviders } from '#/components/app/app-providers'
 import { DebtRow } from '#/components/debts/list/debt-row'
 import { DebtsSummary } from '#/components/debts/list/debts-summary'
@@ -122,16 +123,19 @@ function DebtsPage() {
               Debts
             </h1>
           </div>
-          <Button
-            type="button"
-            onClick={() => {
-              setError(null)
-              setEditorOpen(true)
-            }}
-          >
-            <Plus className="size-4" />
-            Add debt
-          </Button>
+          <div className="flex items-center gap-2.5">
+            <CurrencyToggle />
+            <Button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setEditorOpen(true)
+              }}
+            >
+              <Plus className="size-4" />
+              Add debt
+            </Button>
+          </div>
         </header>
 
         <div className="mt-5 sm:mt-6">

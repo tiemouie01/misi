@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { formatK } from '#/lib/app-data'
+import { useMoneyFormat } from '#/lib/use-transaction-currency'
 import { cn } from '#/lib/utils'
 
 import type { KeyboardEvent, PointerEvent } from 'react'
@@ -39,29 +40,32 @@ export function paceSentence({
   spend: { cumulative, today, totalDays },
   plan,
   closed,
+  formatMoney = formatK,
 }: {
   spend: CycleSpend
   plan: number
   closed: boolean
+  /** Formats kwacha figures; defaults to kwacha. */
+  formatMoney?: (kwacha: number) => string
 }) {
   const spent = cumulative.at(-1) ?? 0
   if (closed) {
     return spent > plan
-      ? `You spent ${formatK(spent)}, ${formatK(spent - plan)} more than your ${formatK(plan)} plan.`
-      : `You spent ${formatK(spent)} of your ${formatK(plan)} plan.`
+      ? `You spent ${formatMoney(spent)}, ${formatMoney(spent - plan)} more than your ${formatMoney(plan)} plan.`
+      : `You spent ${formatMoney(spent)} of your ${formatMoney(plan)} plan.`
   }
   if (spent > plan) {
-    return `You’ve spent ${formatK(spent)}, ${formatK(spent - plan)} more than your ${formatK(plan)} plan.`
+    return `You’ve spent ${formatMoney(spent)}, ${formatMoney(spent - plan)} more than your ${formatMoney(plan)} plan.`
   }
   const even = evenPaceBy(plan, today, totalDays)
-  const by = `You’ve spent ${formatK(spent)} by day ${today + 1} of ${totalDays}`
+  const by = `You’ve spent ${formatMoney(spent)} by day ${today + 1} of ${totalDays}`
   const gap = spent - even
   if (Math.abs(gap) <= plan * 0.05) {
-    return `${by}, close to an even pace of ${formatK(even)}.`
+    return `${by}, close to an even pace of ${formatMoney(even)}.`
   }
   return gap > 0
-    ? `${by}, ${formatK(gap)} ahead of an even pace.`
-    : `${by}, ${formatK(-gap)} under an even pace.`
+    ? `${by}, ${formatMoney(gap)} ahead of an even pace.`
+    : `${by}, ${formatMoney(-gap)} under an even pace.`
 }
 
 interface CycleSpendChartProps {
@@ -87,6 +91,7 @@ export function CycleSpendChart({
   closed = false,
   className,
 }: CycleSpendChartProps) {
+  const money = useMoneyFormat()
   const [active, setActive] = useState<number | null>(null)
   const today = cumulative.length - 1
   if (today < 0 || plan <= 0) return null
@@ -106,7 +111,7 @@ export function CycleSpendChart({
     dayFormat.format(new Date(startsAt + day * DAY_MS)).replace(',', '')
 
   const shown = active ?? today
-  const readout = `${active === null && !closed ? 'Today' : dateOf(shown)}: ${formatK(daily[shown])} spent, ${formatK(cumulative[shown])} so far (even pace ${formatK(evenPaceBy(plan, shown, totalDays))})`
+  const readout = `${active === null && !closed ? 'Today' : dateOf(shown)}: ${money(daily[shown])} spent, ${money(cumulative[shown])} so far (even pace ${money(evenPaceBy(plan, shown, totalDays))})`
 
   function pick(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect()
@@ -215,7 +220,7 @@ export function CycleSpendChart({
             className="pointer-events-none absolute right-0 -translate-y-full pb-0.5 text-[0.75rem] font-semibold text-sea-ink-soft"
             style={{ top: `${y(plan)}%` }}
           >
-            Plan {formatK(plan)}
+            Plan {money(plan)}
           </span>
           <span
             aria-hidden

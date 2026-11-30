@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 
 import { Button } from '#/components/ui/button'
-import { formatK } from '#/lib/app-data'
+import { useMoneyFormat } from '#/lib/use-transaction-currency'
 import { cn } from '#/lib/utils'
 
 import type { Debt } from '#/lib/app-data'
@@ -20,6 +20,7 @@ export function DebtRow({
   debt: Debt
   onRestore: (debt: Debt) => void
 }) {
+  const money = useMoneyFormat()
   const youOwe = debt.direction === 'you_owe'
   const Icon = youOwe ? ArrowUpRight : ArrowDownLeft
 
@@ -60,7 +61,7 @@ export function DebtRow({
                 : 'text-palm',
           )}
         >
-          {formatK(debt.remaining)}
+          {money(debt.remaining)}
         </span>
         {!debt.archived && (
           <ChevronRight className="size-4 shrink-0 text-sea-ink-soft transition-transform group-hover:translate-x-0.5" />

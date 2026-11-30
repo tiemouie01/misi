@@ -80,3 +80,8 @@ export function useTotalMoneyFormat() {
   if (money.currency !== 'USD') return undefined
   return (kwacha: number) => money.format(money.convert(kwacha))
 }
+
+/** Formats kwacha figures in the chosen currency, falling back to kwacha. */
+export function useMoneyFormat() {
+  return useTotalMoneyFormat() ?? formatK
+}
