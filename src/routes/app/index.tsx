@@ -29,6 +29,7 @@ import { resolveCategoryColor, resolveCategoryIcon } from '#/lib/categories'
 import { mapDebt } from '#/lib/debts'
 import { errorMessage } from '#/lib/error-message'
 import { editInitialFromTxn, toTxn } from '#/lib/transactions'
+import { useTotalMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { FunctionReturnType } from 'convex/server'
 import type { NewAccountInput } from '#/components/app/account-dialogs'
@@ -131,6 +132,7 @@ function AppDashboard({
   data: ReadyBootstrapData
   now: number
 }) {
+  const formatTotal = useTotalMoneyFormat()
   const confirmAutoSaveMutation = useMutation(api.misi.confirmAutoSave)
   const dismissAutoSaveMutation = useMutation(api.misi.dismissAutoSave)
   const moveSavingsMutation = useMutation(api.misi.moveSavings)
@@ -326,6 +328,7 @@ function AppDashboard({
           accountCount={activeAccounts.length}
           youOwe={youOwe}
           owedToYou={owedToYou}
+          formatMoney={formatTotal}
         />
       </div>
 

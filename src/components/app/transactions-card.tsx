@@ -19,18 +19,17 @@ import {
   AlertDialogTitle,
 } from '#/components/ui/alert-dialog'
 import { Button } from '#/components/ui/button'
+import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { Card } from '#/components/ui/card'
-import {
-  canDeleteTransaction,
-  canMutateTransaction,
-  formatK,
-} from '#/lib/app-data'
+import { canDeleteTransaction, canMutateTransaction } from '#/lib/app-data'
 import { resolveCategory } from '#/lib/categories'
+import { useTransactionMoney } from '#/lib/use-transaction-currency'
 import { cn } from '#/lib/utils'
 
 import type { PaginationStatus } from 'convex/react'
 import type { Account, Txn } from '#/lib/app-data'
 import type { Category } from '#/lib/categories'
+import type { TransactionMoney } from '#/lib/use-transaction-currency'
 
 interface TransactionsCardProps {
   transactions: Txn[]
@@ -51,23 +50,19 @@ interface TransactionDeleteDialogProps {
   onConfirm: () => void
 }
 
-function transactionAmountLabel(transaction: Txn) {
-  if (transaction.type === 'expense') return formatK(-transaction.amount)
-  if (transaction.type === 'income') return `+${formatK(transaction.amount)}`
-  if (transaction.type === 'claim') {
+function transactionAmountLabel(transaction: Txn, money: TransactionMoney) {
+  const value = money.convert(transaction.amount, transaction.fxRate)
+  const plain = money.format(value)
+  const credit = `+${plain}`
+  const debit = money.format(-value)
+  if (transaction.type === 'expense') return debit
+  if (transaction.type === 'income') return credit
+  if (transaction.type === 'claim' && transaction.accountId) {
     const action = transaction.claimAction
-    if (action === 'borrow' || action === 'collect') {
-      return transaction.accountId
-        ? `+${formatK(transaction.amount)}`
-        : formatK(transaction.amount)
-    }
-    if (action === 'repay' || action === 'lend') {
-      return transaction.accountId
-        ? formatK(-transaction.amount)
-        : formatK(transaction.amount)
-    }
+    if (action === 'borrow' || action === 'collect') return credit
+    if (action === 'repay' || action === 'lend') return debit
   }
-  return formatK(transaction.amount)
+  return plain
 }
 
 export function TransactionDeleteDialog({
@@ -77,6 +72,9 @@ export function TransactionDeleteDialog({
   onCancel,
   onConfirm,
 }: TransactionDeleteDialogProps) {
+  const money = useTransactionMoney()
+  const plainAmount = (txn: Txn) =>
+    money.format(money.convert(txn.amount, txn.fxRate))
   return (
     <AlertDialog
       open={transaction !== null}
@@ -91,11 +89,11 @@ export function TransactionDeleteDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {transaction?.type === 'allocation'
-              ? `This permanently removes the ${formatK(transaction.amount)} envelope move. Account balances stay put.`
+              ? `This permanently removes the ${plainAmount(transaction)} envelope move. Account balances stay put.`
               : transaction?.type === 'claim' && !transaction.accountId
-                ? `This permanently removes ${formatK(transaction.amount)} from the debt ledger. Account balances stay put.`
+                ? `This permanently removes ${plainAmount(transaction)} from the debt ledger. Account balances stay put.`
                 : transaction
-                  ? `This permanently removes ${transactionAmountLabel(transaction)} and reverses it on your accounts.`
+                  ? `This permanently removes ${transactionAmountLabel(transaction, money)} and reverses it on your accounts.`
                   : 'This permanently removes the transaction and reverses it on your accounts.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -213,12 +211,14 @@ function TransactionRow({
   transaction,
   accounts,
   categories,
+  money,
   onEdit,
   onDelete,
 }: {
   transaction: Txn
   accounts: Account[]
   categories: Category[]
+  money: TransactionMoney
   onEdit: (transaction: Txn) => void
   onDelete: (transaction: Txn) => void
 }) {
@@ -226,7 +226,7 @@ function TransactionRow({
   const Icon = copy.icon
   const canEdit = canMutateTransaction(transaction)
   const canDelete = canDeleteTransaction(transaction)
-  const amountLabel = transactionAmountLabel(transaction)
+  const amountLabel = transactionAmountLabel(transaction, money)
   const content = (
     <>
       <span
@@ -321,17 +321,22 @@ export function TransactionDayGroups({
   onEdit: (transaction: Txn) => void
   onDelete: (transaction: Txn) => void
 }) {
+  const money = useTransactionMoney()
   return groupByDay(transactions).map((group) => {
     const spent = group.txns
       .filter((transaction) => transaction.type === 'expense')
-      .reduce((sum, transaction) => sum + transaction.amount, 0)
+      .reduce(
+        (sum, transaction) =>
+          sum + money.convert(transaction.amount, transaction.fxRate),
+        0,
+      )
     return (
       <section key={group.day} className="mt-4 @xl:mt-5">
         <div className="flex items-baseline justify-between gap-3 px-2">
           <h3 className="text-sm font-bold text-sea-ink">{group.day}</h3>
           {spent > 0 && (
             <span className="text-[0.8rem] text-sea-ink-soft tabular-nums">
-              {formatK(spent)} spent
+              {money.format(spent)} spent
             </span>
           )}
         </div>
@@ -342,6 +347,7 @@ export function TransactionDayGroups({
               transaction={transaction}
               accounts={accounts}
               categories={categories}
+              money={money}
               onEdit={onEdit}
               onDelete={onDelete}
             />
@@ -367,7 +373,10 @@ export function TransactionsCard({
       variant="panel"
       className={cn('@container gap-0 p-4 sm:p-6', className)}
     >
-      <h2 className="px-2 text-lg font-bold text-sea-ink">Recent activity</h2>
+      <div className="flex items-center justify-between gap-3 px-2">
+        <h2 className="text-lg font-bold text-sea-ink">Recent activity</h2>
+        <CurrencyToggle />
+      </div>
 
       {transactions.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">

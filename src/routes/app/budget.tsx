@@ -13,6 +13,7 @@ import { CycleSpendTrend } from '#/components/budget/cycle-spend-trend'
 import { errorMessage } from '#/lib/error-message'
 import { setIncomeArrivedOptimistically } from '#/lib/optimistic-income'
 import { shortDate, toBudgetCycles } from '#/lib/budget-cycles'
+import { useTotalMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { Id } from '../../../convex/_generated/dataModel'
 import type {
@@ -50,6 +51,7 @@ export const Route = createFileRoute('/app/budget')({
 })
 
 function BudgetRoute() {
+  const formatTotal = useTotalMoneyFormat()
   const { now } = Route.useLoaderData()
   const { view: linkedView } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
@@ -216,6 +218,7 @@ function BudgetRoute() {
             history={history}
             currentCycleId={selectedCycleId ?? cycles.at(0)?.id}
             onCycleChange={setSelectedCycleId}
+            formatMoney={formatTotal}
             defaultTab={linkedView ?? 'current'}
             onTabChange={(tab: BudgetTab) =>
               navigate({

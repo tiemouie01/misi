@@ -5,9 +5,10 @@ import { ArrowRight } from 'lucide-react'
 import { useMemo } from 'react'
 
 import { api } from '../../../convex/_generated/api'
-import { BudgetTrends } from '#/components/budget'
+import { BudgetTrends, formatBudgetMoney } from '#/components/budget'
 import { CycleSpendTrend } from '#/components/budget/cycle-spend-trend'
 import { toBudgetCycles } from '#/lib/budget-cycles'
+import { useTotalMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { FunctionReturnType } from 'convex/server'
 
@@ -34,6 +35,8 @@ export function HomeTrends({
     return toBudgetCycles([current], byKey, now)[0]
   }, [categories, now, overview])
 
+  const formatTotal = useTotalMoneyFormat()
+
   // The server never has this query's data, so wait for hydration to match.
   if (!hydrated || !cycle) return <div className="h-64" aria-busy="true" />
 
@@ -41,7 +44,7 @@ export function HomeTrends({
     <div className="grid gap-4">
       <BudgetTrends
         cycle={cycle}
-        currency="K"
+        money={formatTotal ?? formatBudgetMoney}
         spendChart={
           <CycleSpendTrend
             cycleId={cycle.id}

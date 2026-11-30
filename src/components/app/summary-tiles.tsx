@@ -85,9 +85,15 @@ function PaceChip({
 
 /** A compact amount for tight tiles; the exact figure stays on hover and for
     screen readers. */
-function CompactK({ value }: { value: number }) {
-  const exact = formatK(value)
-  const compact = formatKCompact(value)
+function CompactMoney({
+  value,
+  formatMoney,
+}: {
+  value: number
+  formatMoney?: (kwacha: number) => string
+}) {
+  const exact = (formatMoney ?? formatK)(value)
+  const compact = (formatMoney ?? formatKCompact)(value)
   if (compact === exact) return <>{exact}</>
   return (
     <span title={exact}>
@@ -102,18 +108,20 @@ function netWorthBreakdown({
   accountCount,
   youOwe,
   owedToYou,
+  formatMoney = formatKCompact,
 }: {
   totalInAccounts: number
   accountCount: number
   youOwe: number
   owedToYou: number
+  formatMoney?: (kwacha: number) => string
 }) {
   if (youOwe <= 0 && owedToYou <= 0) {
     return `Across ${accountCount} ${accountCount === 1 ? 'account' : 'accounts'}`
   }
-  const parts = [`${formatKCompact(totalInAccounts)} in accounts`]
-  if (youOwe > 0) parts.push(`you owe ${formatKCompact(youOwe)}`)
-  if (owedToYou > 0) parts.push(`owed to you ${formatKCompact(owedToYou)}`)
+  const parts = [`${formatMoney(totalInAccounts)} in accounts`]
+  if (youOwe > 0) parts.push(`you owe ${formatMoney(youOwe)}`)
+  if (owedToYou > 0) parts.push(`owed to you ${formatMoney(owedToYou)}`)
   return parts.join(' · ')
 }
 
@@ -132,6 +140,8 @@ interface SummaryTilesProps {
   accountCount: number
   youOwe: number
   owedToYou: number
+  /** Formats kwacha figures, e.g. in dollars. Defaults to kwacha. */
+  formatMoney?: (kwacha: number) => string
 }
 
 export function SummaryTiles({
@@ -147,7 +157,9 @@ export function SummaryTiles({
   accountCount,
   youOwe,
   owedToYou,
+  formatMoney,
 }: SummaryTilesProps) {
+  const money = formatMoney ?? formatK
   const hasPlan = spendingLimit > 0
   const netWorth = totalInAccounts - youOwe + owedToYou
   const [chartOpen, setChartOpen] = useState(false)
@@ -164,7 +176,7 @@ export function SummaryTiles({
         {hasPlan ? (
           <>
             <p className="text-[2.75rem] leading-none font-extrabold tracking-tight sm:text-6xl">
-              {formatK(spendingLeft)}
+              {money(spendingLeft)}
             </p>
             {/* Water that drains as money is spent. */}
             <Progress
@@ -179,7 +191,7 @@ export function SummaryTiles({
             />
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <p className="text-sm text-sea-ink-soft tabular-nums">
-                {formatK(totalSpent)} spent · Plan: {formatK(spendingLimit)}
+                {money(totalSpent)} spent · Plan: {money(spendingLimit)}
               </p>
               <PaceChip pace={pace} onOpen={openChart} />
             </div>
@@ -187,7 +199,7 @@ export function SummaryTiles({
         ) : (
           <>
             <p className="text-[2.75rem] leading-none font-extrabold tracking-tight sm:text-6xl">
-              {formatK(0)}
+              {money(0)}
             </p>
             <p className="text-sm text-sea-ink-soft">
               You haven't planned this month's spending yet.{' '}
@@ -228,7 +240,7 @@ export function SummaryTiles({
           </button>
         ) : null}
         <p className="text-[clamp(1.125rem,15cqi,1.5rem)] leading-tight font-extrabold sm:text-[clamp(1.5rem,15cqi,2rem)]">
-          <CompactK value={perDay} />{' '}
+          <CompactMoney value={perDay} formatMoney={formatMoney} />{' '}
           <span className="text-sm font-bold text-sea-ink-soft sm:text-base">
             a day
           </span>
@@ -252,7 +264,7 @@ export function SummaryTiles({
             netWorth < 0 && 'text-coral-deep',
           )}
         >
-          <CompactK value={netWorth} />
+          <CompactMoney value={netWorth} formatMoney={formatMoney} />
         </p>
         <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">
           {netWorthBreakdown({
@@ -260,6 +272,7 @@ export function SummaryTiles({
             accountCount,
             youOwe,
             owedToYou,
+            formatMoney,
           })}
         </p>
       </Card>

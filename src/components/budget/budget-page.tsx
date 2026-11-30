@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 
+import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
@@ -89,6 +90,9 @@ const LAGOON_PROGRESS =
   '[&_[data-slot=progress-indicator]]:bg-none [&_[data-slot=progress-indicator]]:bg-lagoon'
 
 const wholeNumberFormat = new Intl.NumberFormat('en-US')
+
+/** Formats a kwacha figure for display, possibly in another currency. */
+export type BudgetMoney = (kwacha: number) => string
 
 export function formatBudgetMoney(value: number, currency = 'K') {
   const amount = Number.isFinite(value) ? value : 0
@@ -199,6 +203,7 @@ function getCategoryInsight(
   category: BudgetCategoryPlan,
   cycle: BudgetCycle,
   expectedIncome: number,
+  money: BudgetMoney,
 ): CategoryInsight {
   const planned = positiveAmount(category.planned)
   const spent = positiveAmount(category.spent)
@@ -219,7 +224,7 @@ function getCategoryInsight(
       incomePercent,
       status: 'over-budget',
       statusLabel: 'Over budget',
-      forecast: `Over by ${formatBudgetMoney(spent)}`,
+      forecast: `Over by ${money(spent)}`,
       projected,
     }
   }
@@ -243,7 +248,7 @@ function getCategoryInsight(
       incomePercent,
       status: 'over-budget',
       statusLabel: 'Over budget',
-      forecast: `Over by ${formatBudgetMoney(spent - planned)}`,
+      forecast: `Over by ${money(spent - planned)}`,
       projected,
     }
   }
@@ -291,7 +296,7 @@ function getCategoryInsight(
     statusLabel: 'On track',
     forecast:
       projectedRemainder !== null && projectedRemainder > 0
-        ? `On pace to finish with ${formatBudgetMoney(projectedRemainder)} left`
+        ? `On pace to finish with ${money(projectedRemainder)} left`
         : 'On track for this cycle',
     projected,
   }
@@ -308,11 +313,11 @@ function statusBadgeVariant(status: BudgetCategoryStatus) {
 function BudgetHero({
   cycle,
   totalSpent,
-  currency,
+  money,
 }: {
   cycle: BudgetCycle
   totalSpent: number
-  currency: string
+  money: BudgetMoney
 }) {
   const spendingLimit = positiveAmount(cycle.spendingLimit)
   const remaining = spendingLimit - totalSpent
@@ -330,7 +335,7 @@ function BudgetHero({
         {over ? 'Over your spending limit by' : 'Left to spend this cycle'}
       </h2>
       <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
-        {formatBudgetMoney(Math.abs(remaining), currency)}
+        {money(Math.abs(remaining))}
       </p>
       {/* Water that drains as money is spent; empty, on a coral track, once
           over the limit. */}
@@ -347,9 +352,8 @@ function BudgetHero({
       />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p className="text-sm text-sea-ink-soft tabular-nums">
-          {formatBudgetMoney(totalSpent, currency)} spent (
-          {formatBudgetPercent(spentPercent)}) · Limit:{' '}
-          {formatBudgetMoney(spendingLimit, currency)}
+          {money(totalSpent)} spent ({formatBudgetPercent(spentPercent)}) ·
+          Limit: {money(spendingLimit)}
         </p>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink dark:bg-lagoon-deep/12">
           <CalendarDays className="size-3.5 text-lagoon" aria-hidden="true" />
@@ -418,11 +422,11 @@ function CardHeading({
 
 function AllocationCard({
   cycle,
-  currency,
+  money,
   onShowTrends,
 }: {
   cycle: BudgetCycle
-  currency: string
+  money: BudgetMoney
   onShowTrends: () => void
 }) {
   const expectedIncome = positiveAmount(cycle.expectedIncome)
@@ -461,8 +465,8 @@ function AllocationCard({
             )}
           >
             {unallocated < 0
-              ? `${formatBudgetMoney(Math.abs(unallocated), currency)} over`
-              : `${formatBudgetMoney(unallocated, currency)} free`}
+              ? `${money(Math.abs(unallocated))} over`
+              : `${money(unallocated)} free`}
           </p>
         }
       />
@@ -471,10 +475,7 @@ function AllocationCard({
         className="mx-1 flex h-3 overflow-hidden rounded-full bg-(--line)"
         role="img"
         aria-label={`Income allocation: ${segments
-          .map(
-            (segment) =>
-              `${segment.label} ${formatBudgetMoney(segment.amount, currency)}`,
-          )
+          .map((segment) => `${segment.label} ${money(segment.amount)}`)
           .join(', ')}`}
       >
         {expectedIncome > 0
@@ -488,7 +489,7 @@ function AllocationCard({
                   key={segment.key}
                   className="h-full min-w-1 transition-[width] duration-300"
                   style={{ width: `${width}%`, backgroundColor: segment.color }}
-                  title={`${segment.label}: ${formatBudgetMoney(segment.amount, currency)}`}
+                  title={`${segment.label}: ${money(segment.amount)}`}
                 />
               )
             })
@@ -511,7 +512,7 @@ function AllocationCard({
                   {segment.label}
                 </p>
                 <p className="font-bold text-sea-ink tabular-nums">
-                  {formatBudgetMoney(segment.amount, currency)}{' '}
+                  {money(segment.amount)}{' '}
                   <span className="text-[0.8rem] font-semibold text-sea-ink-soft">
                     {formatBudgetPercent(percent)}
                   </span>
@@ -527,9 +528,8 @@ function AllocationCard({
         </p>
       ) : spendingLimit !== needs + wants ? (
         <p className="px-1 text-[0.8rem] text-sea-ink-soft">
-          Your needs and wants add up to{' '}
-          {formatBudgetMoney(needs + wants, currency)} of the{' '}
-          {formatBudgetMoney(spendingLimit, currency)} spending limit.
+          Your needs and wants add up to {money(needs + wants)} of the{' '}
+          {money(spendingLimit)} spending limit.
         </p>
       ) : null}
       <button
@@ -547,11 +547,11 @@ function AllocationCard({
 /** The cycle's spending over time, then where it went against the plan. */
 export function BudgetTrends({
   cycle,
-  currency,
+  money,
   spendChart,
 }: {
   cycle: BudgetCycle
-  currency: string
+  money: BudgetMoney
   spendChart?: ReactNode
 }) {
   return (
@@ -573,7 +573,7 @@ export function BudgetTrends({
             wants: groupTotal(cycle.categories, 'wants'),
             savings: plannedSavingsTotal(cycle.incomeSources),
           }}
-          formatMoney={(value) => formatBudgetMoney(value, currency)}
+          formatMoney={money}
         />
       </Card>
     </div>
@@ -636,11 +636,11 @@ function CategoryStatusBadge({ insight }: { insight: CategoryInsight }) {
 function CategorySpend({
   category,
   insight,
-  currency,
+  money,
 }: {
   category: BudgetCategoryPlan
   insight: CategoryInsight
-  currency: string
+  money: BudgetMoney
 }) {
   const color = categoryColor(category)
   return (
@@ -655,7 +655,7 @@ function CategorySpend({
           positiveAmount(category.spent),
           positiveAmount(category.planned),
         )}
-        aria-valuetext={`${formatBudgetMoney(category.spent, currency)} of ${formatBudgetMoney(category.planned, currency)} spent`}
+        aria-valuetext={`${money(category.spent)} of ${money(category.planned)} spent`}
       >
         <span
           className="block h-full rounded-full transition-[width] duration-300"
@@ -672,8 +672,7 @@ function CategorySpend({
       </span>
       <span className="mt-2 flex items-baseline justify-between gap-3 text-[0.8rem] text-sea-ink-soft tabular-nums sm:text-sm">
         <span>
-          {formatBudgetMoney(category.spent, currency)} of{' '}
-          {formatBudgetMoney(category.planned, currency)}
+          {money(category.spent)} of {money(category.planned)}
           <span className="max-sm:hidden">
             {' '}
             · {formatBudgetPercent(insight.incomePercent)} of income
@@ -685,7 +684,7 @@ function CategorySpend({
             insight.remaining < 0 ? 'text-coral-deep' : 'text-sea-ink',
           )}
         >
-          {formatBudgetMoney(Math.abs(insight.remaining), currency)}{' '}
+          {money(Math.abs(insight.remaining))}{' '}
           {insight.remaining < 0 ? 'over' : 'left'}
         </span>
       </span>
@@ -722,12 +721,12 @@ function CategoryForecast({
 function CategoryRow({
   category,
   insight,
-  currency,
+  money,
   onOpen,
 }: {
   category: BudgetCategoryPlan
   insight: CategoryInsight
-  currency: string
+  money: BudgetMoney
   onOpen?: () => void
 }) {
   const content = (
@@ -740,11 +739,7 @@ function CategoryRow({
           </span>
           <CategoryStatusBadge insight={insight} />
         </span>
-        <CategorySpend
-          category={category}
-          insight={insight}
-          currency={currency}
-        />
+        <CategorySpend category={category} insight={insight} money={money} />
         <CategoryForecast insight={insight} className="hidden sm:flex" />
       </span>
     </>
@@ -759,7 +754,7 @@ function CategoryRow({
       <Button
         type="button"
         variant="ghost"
-        aria-label={`${category.name}: ${formatBudgetMoney(category.spent, currency)} of ${formatBudgetMoney(category.planned, currency)} spent, ${insight.statusLabel.toLowerCase()}. Show transactions`}
+        aria-label={`${category.name}: ${money(category.spent)} of ${money(category.planned)} spent, ${insight.statusLabel.toLowerCase()}. Show transactions`}
         className="h-auto w-full items-start justify-start gap-3 rounded-2xl px-1 py-2.5 text-left text-base font-normal whitespace-normal sm:px-2"
         onClick={onOpen}
       >
@@ -774,14 +769,14 @@ function CategoryTransactionsDialog({
   category,
   insight,
   cycle,
-  currency,
+  money,
   onOpenChange,
   children,
 }: {
   category: BudgetCategoryPlan
   insight: CategoryInsight
   cycle: BudgetCycle
-  currency: string
+  money: BudgetMoney
   onOpenChange: (open: boolean) => void
   children: ReactNode
 }) {
@@ -804,11 +799,7 @@ function CategoryTransactionsDialog({
             </span>
             <CategoryStatusBadge insight={insight} />
           </div>
-          <CategorySpend
-            category={category}
-            insight={insight}
-            currency={currency}
-          />
+          <CategorySpend category={category} insight={insight} money={money} />
           <CategoryForecast insight={insight} className="flex" />
         </div>
         <div className="@container -mx-2 min-w-0">{children}</div>
@@ -819,11 +810,11 @@ function CategoryTransactionsDialog({
 
 function CategoryPlanCard({
   cycle,
-  currency,
+  money,
   onOpenCategory,
 }: {
   cycle: BudgetCycle
-  currency: string
+  money: BudgetMoney
   onOpenCategory?: (categoryId: string) => void
 }) {
   const expectedIncome = positiveAmount(cycle.expectedIncome)
@@ -836,7 +827,7 @@ function CategoryPlanCard({
     <Card variant="panel" className="min-w-0 gap-4 p-4 sm:p-5">
       <CardHeading
         title="Needs and wants"
-        description={`${formatBudgetMoney(cycle.spendingLimit, currency)} to spend on your plan`}
+        description={`${money(cycle.spendingLimit)} to spend on your plan`}
       />
       {grouped.map(({ group, categories }) => (
         <section key={group} aria-labelledby={`budget-group-${group}`}>
@@ -853,7 +844,7 @@ function CategoryPlanCard({
               {GROUP_META[group].label}
             </h3>
             <span className="text-sm font-semibold text-sea-ink-soft tabular-nums">
-              {formatBudgetMoney(groupTotal(cycle.categories, group), currency)}
+              {money(groupTotal(cycle.categories, group))}
             </span>
           </div>
           {categories.length > 0 ? (
@@ -862,8 +853,13 @@ function CategoryPlanCard({
                 <CategoryRow
                   key={category.id}
                   category={category}
-                  insight={getCategoryInsight(category, cycle, expectedIncome)}
-                  currency={currency}
+                  insight={getCategoryInsight(
+                    category,
+                    cycle,
+                    expectedIncome,
+                    money,
+                  )}
+                  money={money}
                   onOpen={
                     onOpenCategory
                       ? () => onOpenCategory(category.id)
@@ -896,14 +892,14 @@ function getIncomeSourceStatus(source: BudgetIncomeSourcePlan) {
 
 function IncomeSourcesCard({
   cycle,
-  currency,
+  money,
   onManage,
   onAddOneOff,
   onEditOneOff,
   onSetArrived,
 }: {
   cycle: BudgetCycle
-  currency: string
+  money: BudgetMoney
   onManage?: () => void
   onAddOneOff?: () => void
   onEditOneOff?: (source: BudgetIncomeSourcePlan) => void
@@ -936,7 +932,7 @@ function IncomeSourcesCard({
               Income without a source
             </span>
             <span className="font-bold text-sea-ink tabular-nums">
-              {formatBudgetMoney(unassigned - investment, currency)}
+              {money(unassigned - investment)}
             </span>
           </div>
           <p className="mt-1 text-[0.8rem] text-sea-ink-soft">
@@ -951,7 +947,7 @@ function IncomeSourcesCard({
               Investment returns
             </span>
             <span className="font-bold text-sea-ink tabular-nums">
-              {formatBudgetMoney(investment, currency)}
+              {money(investment)}
             </span>
           </div>
           <p className="mt-1 text-[0.8rem] text-sea-ink-soft">
@@ -1001,11 +997,11 @@ function IncomeSourcesCard({
             <div className="flex items-center justify-between gap-3 text-sm text-sea-ink-soft tabular-nums">
               <span>
                 <span className="font-bold text-sea-ink">
-                  {formatBudgetMoney(actualTotal, currency)}
+                  {money(actualTotal)}
                 </span>{' '}
                 arrived
               </span>
-              <span>{formatBudgetMoney(planned, currency)} expected</span>
+              <span>{money(planned)} expected</span>
             </div>
             <Progress
               value={actualPercent}
@@ -1106,14 +1102,13 @@ function IncomeSourcesCard({
                       </Badge>
                     </div>
                     <p className="mt-1 text-[0.8rem] text-sea-ink-soft tabular-nums sm:text-sm">
-                      {formatBudgetMoney(sourceActual, currency)} of{' '}
-                      {formatBudgetMoney(sourcePlan, currency)}
+                      {money(sourceActual)} of {money(sourcePlan)}
                       {marked ? ' · ticked off, no income logged' : null}
                     </p>
                     <Progress
                       value={sourceProgress}
                       aria-label={`${source.name} arrived against plan`}
-                      aria-valuetext={`${formatBudgetMoney(sourceActual, currency)} of ${formatBudgetMoney(sourcePlan, currency)} arrived`}
+                      aria-valuetext={`${money(sourceActual)} of ${money(sourcePlan)} arrived`}
                       className={cn('mt-2 h-1.5', LAGOON_PROGRESS)}
                     />
                     {source.note ? (
@@ -1144,10 +1139,10 @@ function IncomeSourcesCard({
 
 function HistoryCard({
   rows,
-  currency,
+  money,
 }: {
   rows: readonly BudgetHistoryRow[]
-  currency: string
+  money: BudgetMoney
 }) {
   return (
     <Card variant="panel" className="min-w-0 gap-4 p-4 sm:p-5">
@@ -1194,19 +1189,19 @@ function HistoryCard({
                     ) : null}
                   </th>
                   <td className="px-3 py-3 text-right tabular-nums">
-                    {formatBudgetMoney(row.income, currency)}
+                    {money(row.income)}
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
-                    {formatBudgetMoney(row.needs, currency)}
+                    {money(row.needs)}
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
-                    {formatBudgetMoney(row.wants, currency)}
+                    {money(row.wants)}
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
-                    {formatBudgetMoney(row.savings, currency)}
+                    {money(row.savings)}
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
-                    {formatBudgetMoney(row.spent, currency)}
+                    {money(row.spent)}
                   </td>
                   <td
                     className={cn(
@@ -1223,7 +1218,7 @@ function HistoryCard({
                       ) : (
                         <ArrowUpRight className="size-3.5" aria-hidden="true" />
                       )}
-                      {formatBudgetMoney(Math.abs(row.surplus), currency)}
+                      {money(Math.abs(row.surplus))}
                     </span>
                   </td>
                 </tr>
@@ -1608,6 +1603,7 @@ export function BudgetPage({
   history = [],
   currentCycleId,
   currency = 'K',
+  formatMoney,
   defaultTab = 'current',
   className,
   onCycleChange,
@@ -1620,6 +1616,8 @@ export function BudgetPage({
   renderSpendChart,
   renderCategoryTransactions,
 }: BudgetPageProps) {
+  const money: BudgetMoney =
+    formatMoney ?? ((value) => formatBudgetMoney(value, currency))
   const selectedCycle =
     cycles.find((cycle) => cycle.id === currentCycleId) ?? cycles.at(0)
   const [activeTab, setActiveTab] = useState<BudgetTab>(defaultTab)
@@ -1687,6 +1685,7 @@ export function BudgetPage({
           <PageTitle />
         </div>
         <div className="flex w-full items-center gap-2.5 sm:w-auto">
+          <CurrencyToggle />
           <Select value={selectedCycle.id} onValueChange={onCycleChange}>
             <SelectTrigger
               className="min-w-0 flex-1 sm:w-[190px] sm:flex-none"
@@ -1719,19 +1718,19 @@ export function BudgetPage({
         <BudgetHero
           cycle={selectedCycle}
           totalSpent={totalSpent}
-          currency={currency}
+          money={money}
         />
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-3">
         <StatTile
           label="Income expected"
-          value={formatBudgetMoney(expectedIncome, currency)}
+          value={money(expectedIncome)}
           detail={
             actualIncome > 0
-              ? `${formatBudgetMoney(actualIncome, currency)} arrived so far${
+              ? `${money(actualIncome)} arrived so far${
                   investmentIncome > 0
-                    ? `, ${formatBudgetMoney(investmentIncome, currency)} of it in investments`
+                    ? `, ${money(investmentIncome)} of it in investments`
                     : ''
                 }`
               : 'Nothing arrived yet'
@@ -1739,17 +1738,17 @@ export function BudgetPage({
         />
         <StatTile
           label="To save"
-          value={formatBudgetMoney(plannedSavings, currency)}
+          value={money(plannedSavings)}
           detail={
             actualSavings > 0
-              ? `${formatBudgetMoney(actualSavings, currency)} saved so far`
+              ? `${money(actualSavings)} saved so far`
               : 'Your savings goal this cycle'
           }
         />
         <StatTile
           className="col-span-2 lg:col-span-1"
           label={unallocated < 0 ? 'Planned too much' : 'Not planned yet'}
-          value={formatBudgetMoney(Math.abs(unallocated), currency)}
+          value={money(Math.abs(unallocated))}
           warn={unallocated < 0}
           detail={
             unallocated < 0
@@ -1784,7 +1783,7 @@ export function BudgetPage({
         >
           <CategoryPlanCard
             cycle={selectedCycle}
-            currency={currency}
+            money={money}
             onOpenCategory={
               renderCategoryTransactions ? setOpenCategoryId : undefined
             }
@@ -1792,12 +1791,12 @@ export function BudgetPage({
           <div className="grid gap-4 sm:gap-6">
             <AllocationCard
               cycle={selectedCycle}
-              currency={currency}
+              money={money}
               onShowTrends={() => handleTabChange('trends')}
             />
             <IncomeSourcesCard
               cycle={selectedCycle}
-              currency={currency}
+              money={money}
               onManage={onManageIncomeSources}
               onAddOneOff={
                 onSaveOneOffIncome
@@ -1821,12 +1820,12 @@ export function BudgetPage({
         <TabsContent value="trends">
           <BudgetTrends
             cycle={selectedCycle}
-            currency={currency}
+            money={money}
             spendChart={renderSpendChart?.(selectedCycle)}
           />
         </TabsContent>
         <TabsContent value="history">
-          <HistoryCard rows={history} currency={currency} />
+          <HistoryCard rows={history} money={money} />
         </TabsContent>
       </Tabs>
 
@@ -1848,9 +1847,10 @@ export function BudgetPage({
             openCategory,
             selectedCycle,
             expectedIncome,
+            money,
           )}
           cycle={selectedCycle}
-          currency={currency}
+          money={money}
           onOpenChange={(open) => {
             if (!open) setOpenCategoryId(undefined)
           }}

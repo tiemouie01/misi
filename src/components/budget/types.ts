@@ -110,7 +110,11 @@ export interface BudgetPageProps {
   cycles: readonly BudgetCycle[]
   history?: readonly BudgetHistoryRow[]
   currentCycleId?: string
+  /** Symbol for the plan editor's kwacha inputs. */
   currency?: string
+  /** Formats kwacha figures everywhere outside the plan editor, e.g. in
+   * dollars. Defaults to whole kwacha. */
+  formatMoney?: (kwacha: number) => string
   defaultTab?: BudgetTab
   className?: string
   onCycleChange?: (cycleId: string) => void
