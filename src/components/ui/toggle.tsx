@@ -4,14 +4,15 @@ import { Toggle as TogglePrimitive } from 'radix-ui'
 import { cn } from '#/lib/utils'
 
 import type { VariantProps } from 'class-variance-authority'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded-full text-sm font-semibold whitespace-nowrap text-sea-ink-soft outline-none transition-[background-color,color,box-shadow] hover:text-sea-ink focus-visible:ring-2 focus-visible:ring-lagoon/40 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-lagoon-deep/15 data-[state=on]:font-bold data-[state=on]:text-lagoon-deep data-[state=on]:shadow-sm data-[state=on]:ring-1 data-[state=on]:ring-lagoon-deep/35 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+  'inline-flex items-center justify-center gap-1.5 rounded-full text-sm font-semibold whitespace-nowrap text-sea-ink-soft outline-none transition-colors hover:text-sea-ink focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
   {
     variants: {
       variant: {
-        default: 'bg-transparent',
+        default:
+          'data-[state=on]:bg-lagoon-deep/15 data-[state=on]:text-lagoon-deep',
         outline:
           'border border-(--chip-line) bg-transparent hover:border-lagoon-deep hover:bg-(--chip-bg)',
       },
@@ -27,6 +28,35 @@ const toggleVariants = cva(
     },
   },
 )
+
+/** For an option a glass lens travels to: the lens carries its highlight. */
+const lensItemClassName =
+  'relative transition-none hover:text-sea-ink focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[state=active]:text-(--lens-ink) data-[state=on]:bg-transparent data-[state=on]:text-(--lens-ink) data-[state=active]:[[data-glass-traveling]_&]:text-sea-ink data-[state=on]:[[data-glass-traveling]_&]:text-sea-ink'
+
+/** An option's content, over the highlight the glass lens leaves and lands on.
+ * Only the selected option may have the highlight. */
+function LensHighlight({
+  selected,
+  children,
+}: {
+  selected: boolean
+  children: ReactNode
+}) {
+  return (
+    <>
+      {selected && (
+        <span
+          aria-hidden
+          data-glass-highlight=""
+          className="absolute inset-0 rounded-full bg-(--lens) [[data-glass-moving]_&]:opacity-0"
+        />
+      )}
+      <span className="relative z-20 inline-flex items-center gap-1.5">
+        {children}
+      </span>
+    </>
+  )
+}
 
 function Toggle({
   className,
@@ -44,4 +74,4 @@ function Toggle({
   )
 }
 
-export { Toggle, toggleVariants }
+export { LensHighlight, lensItemClassName, Toggle, toggleVariants }

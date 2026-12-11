@@ -65,7 +65,7 @@ export function MoneySection() {
   return (
     <SettingsSection title="Money" icon={Coins}>
       <form
-        className="space-y-5"
+        className="grid gap-5 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault()
           void save()
@@ -152,7 +152,7 @@ export function MoneySection() {
           </p>
         </div>
         {dirty && (
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="secondary"

@@ -42,7 +42,7 @@ const recentSpending = [
  * the landing page shows what people actually get. */
 export function AppPreview() {
   return (
-    <figure className="rounded-[2rem] border border-white/18 bg-black/8 p-4 shadow-2xl sm:p-6 lg:p-8 dark:bg-black/20">
+    <figure className="rounded-[2rem] border border-white/25 bg-(--ground-a)/30 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_24px_60px_rgb(6_30_28/0.28)] sm:rounded-[2.75rem] sm:p-6 lg:p-9 dark:border-white/12">
       <figcaption className="sr-only">
         A preview of the Misi home screen: money left to spend until payday,
         where your money is, and your latest spending.
@@ -76,7 +76,7 @@ export function AppPreview() {
         </div>
 
         <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 md:grid-cols-2">
-          <Card variant="panel" className="gap-0 p-4 sm:p-5">
+          <Card variant="panel" glass className="gap-0 p-4 sm:p-5">
             <p className="px-1 text-lg font-bold text-sea-ink">
               Where your money is
             </p>
@@ -112,6 +112,7 @@ export function AppPreview() {
 
           <Card
             variant="panel"
+            glass
             className="hidden gap-0 self-start p-4 sm:p-5 md:flex"
           >
             <p className="px-1 text-lg font-bold text-sea-ink">

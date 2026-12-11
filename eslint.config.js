@@ -24,6 +24,8 @@ export default [
       'eslint.config.js',
       'prettier.config.js',
       'public/**',
+      // Vendored verbatim; see src/components/liquid-glass/LICENSE.
+      'src/components/liquid-glass/**',
     ],
   },
 ]

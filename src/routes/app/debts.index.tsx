@@ -114,7 +114,7 @@ function DebtsPage() {
   return (
     <AppProviders>
       <main className="page-wrap py-6 sm:py-8">
-        <header className="flex items-end justify-between gap-4">
+        <header className="flex items-end justify-between gap-x-4 gap-y-3 max-[359px]:flex-wrap">
           <div className="min-w-0">
             <p className="text-sm text-sea-ink-soft">
               Money you owe and money owed to you
@@ -180,7 +180,7 @@ function DebtsPage() {
                   : 'No debts yet. Tap Add debt to write one down.'}
             </p>
           ) : (
-            <ul className="mt-2 divide-y divide-(--line)">
+            <ul className="mt-3 space-y-2">
               {visible.map((debt) => (
                 <DebtRow
                   key={debt.id}
@@ -214,7 +214,7 @@ function DebtsPage() {
             </div>
             <fieldset>
               <legend className="field-label mb-2">Who owes?</legend>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {(
                   [
                     ['you_owe', 'You owe'],
@@ -225,7 +225,8 @@ function DebtsPage() {
                     key={value}
                     type="button"
                     variant="chip"
-                    size="chip"
+                    size="lg"
+                    className="px-3 text-sm"
                     aria-pressed={direction === value}
                     onClick={() => setDirection(value)}
                   >

@@ -111,7 +111,7 @@ export function ReconcileCard({
       <div
         className={cn(
           'flex items-center justify-between gap-3',
-          embedded && 'pr-10',
+          embedded && 'pr-12',
         )}
       >
         <p className="island-kicker">Reconcile</p>
@@ -160,7 +160,12 @@ export function ReconcileCard({
               return (
                 <div
                   key={balance.accountId}
-                  className="rounded-xl border border-(--line) bg-(--chip-bg) px-3.5 py-3"
+                  className={cn(
+                    'rounded-2xl border px-3.5 py-3',
+                    drift
+                      ? 'border-coral/45 bg-[color-mix(in_srgb,var(--coral)_8%,var(--card-solid))]'
+                      : 'border-lagoon-deep/18 bg-[color-mix(in_srgb,var(--lagoon)_10%,var(--card-solid))]',
+                  )}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-bold text-sea-ink">
@@ -286,7 +291,7 @@ export function ReconcileCard({
               return (
                 <div
                   key={balance.accountId}
-                  className="flex items-center gap-3 rounded-xl border border-(--line) bg-(--chip-bg) px-4 py-3"
+                  className="flex items-center gap-3 rounded-2xl border border-lagoon-deep/18 bg-[color-mix(in_srgb,var(--lagoon)_10%,var(--card-solid))] px-4 py-3"
                 >
                   <span
                     className="size-2 shrink-0 rounded-full"

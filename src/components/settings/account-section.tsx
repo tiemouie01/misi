@@ -25,8 +25,8 @@ export function AccountSection() {
 
   return (
     <SettingsSection title="Signed in" icon={UserRound}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-stretch">
+        <div className="min-w-0 flex-1">
           {isPending && !user ? (
             <p className="text-sm text-sea-ink-soft">Loading…</p>
           ) : (
@@ -47,7 +47,7 @@ export function AccountSection() {
           variant="secondary"
           disabled={signingOut}
           onClick={() => void handleSignOut()}
-          className="w-full sm:w-auto"
+          className="w-full sm:w-auto xl:w-full"
         >
           <LogOut />
           {signingOut ? 'Signing out…' : 'Sign out'}

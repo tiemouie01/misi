@@ -16,8 +16,9 @@ import { useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
 import { useOptionalQuickAdd } from '#/components/app/quick-add-provider'
+import { GlassLayer } from '#/components/liquid-glass/glass-layer'
 import { BrandMark } from '#/components/misi-mark'
-import { Button, buttonVariants } from '#/components/ui/button'
+import { Button } from '#/components/ui/button'
 import {
   Popover,
   PopoverContent,
@@ -26,7 +27,8 @@ import {
 import { authClient } from '#/lib/auth-client'
 import { errorMessage } from '#/lib/error-message'
 import { signOut } from '#/lib/sign-out'
-import { cn } from '#/lib/utils'
+
+import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
 
 const DAY_MS = 86_400_000
 const SIDEBAR_STORAGE_KEY = 'misi-sidebar'
@@ -100,7 +102,7 @@ function AddButton({
       aria-label="Add spending or income"
       aria-keyshortcuts="N"
       title="Add spending or income (N)"
-      className={cn('water-press', className)}
+      className={className}
       onClick={() => quickAdd.openSheet({ mode: 'expense' })}
     >
       {children}
@@ -108,8 +110,43 @@ function AddButton({
   )
 }
 
+/** Calm tinted glass, lit a little at the rim. */
+const CALM: GlassOptics = { inner: 0.1, fresnel: 0.35, shadow: 0.5 }
+
+/** The phone tab bar: a lit edge, and a shadow to lift it off white cards. */
+const BAR_GLASS: GlassOptics = { inner: 0.15, fresnel: 0.6, rim: 1.2 }
+
+/** A pill of glass under the current page's link. */
+function NavLink({
+  item,
+  className,
+  children,
+}: {
+  item: (typeof SIDEBAR_NAV)[number]
+  className: string
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      to={item.to}
+      activeOptions={'exact' in item ? { exact: true } : undefined}
+      activeProps={{ 'aria-current': 'page' }}
+      data-glass-host=""
+      className={className}
+    >
+      {({ isActive }) => (
+        <>
+          {/* The glass must be the link's first child. */}
+          {isActive && <GlassLayer material="tinted" optics={CALM} />}
+          {children}
+        </>
+      )}
+    </Link>
+  )
+}
+
 const sidebarLinkClassName =
-  'flex h-11 items-center gap-3 rounded-xl px-3 text-[0.95rem] font-semibold whitespace-nowrap text-sea-ink-soft no-underline outline-none transition-colors hover:bg-(--chip-bg) hover:text-sea-ink focus-visible:ring-2 focus-visible:ring-lagoon/45 data-[status=active]:bg-white/12 data-[status=active]:font-bold data-[status=active]:text-sea-ink data-[status=active]:[&_svg]:text-lagoon dark:data-[status=active]:bg-lagoon-deep/10 [&_svg]:size-5 [&_svg]:shrink-0 sidebar-collapsed:h-14 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-1 sidebar-collapsed:px-0 sidebar-collapsed:text-[0.6875rem]'
+  'flex h-11 items-center gap-3 rounded-full px-4 text-[0.95rem] font-semibold whitespace-nowrap text-sea-ink-soft no-underline outline-none transition-colors hover:bg-(--chip-bg) hover:text-sea-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-[color-mix(in_oklab,var(--ground-a),var(--lagoon)_18%)] data-[status=active]:font-bold data-[status=active]:text-sea-ink data-[status=active]:[&_svg]:text-lagoon-deep [&_svg]:size-5 [&_svg]:shrink-0 sidebar-collapsed:h-14 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-1 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:px-0 sidebar-collapsed:text-[0.6875rem]'
 
 function saveSidebarState(collapsed: boolean) {
   try {
@@ -142,9 +179,9 @@ function SidebarUserMenu() {
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant="secondary"
           aria-label={`Account: ${name}`}
-          className="h-auto w-full justify-start gap-3 rounded-2xl px-2 py-2 text-left font-normal sidebar-collapsed:justify-center sidebar-collapsed:px-0"
+          className="h-auto w-full justify-start gap-3 rounded-[1.25rem] py-2 pr-3 pl-2 text-left font-normal sidebar-collapsed:justify-center sidebar-collapsed:px-0"
         >
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/14 text-sea-ink dark:bg-lagoon-deep/12">
             <UserRound className="size-5" />
@@ -170,28 +207,33 @@ function SidebarUserMenu() {
           )}
         </div>
         <div className="my-1 h-px bg-(--line)" />
-        <Link
-          to="/app/settings"
-          className="flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-sm font-semibold text-sea-ink! no-underline hover:bg-(--chip-bg)"
+        <Button
+          asChild
+          variant="ghost"
+          className="w-full justify-start gap-2.5 px-2.5 font-semibold text-sea-ink!"
         >
-          <Settings className="size-4 text-sea-ink-soft" />
-          Account settings
-        </Link>
-        <button
+          <Link to="/app/settings">
+            <Settings className="text-sea-ink-soft" />
+            Account settings
+          </Link>
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
           disabled={signingOut}
-          className="flex h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm font-semibold text-sea-ink hover:bg-(--chip-bg) disabled:opacity-60"
+          className="w-full justify-start gap-2.5 px-2.5 font-semibold text-sea-ink"
           onClick={() => void handleSignOut()}
         >
-          <LogOut className="size-4 text-sea-ink-soft" />
+          <LogOut className="text-sea-ink-soft" />
           {signingOut ? 'Signing out…' : 'Sign out'}
-        </button>
+        </Button>
       </PopoverContent>
     </Popover>
   )
 }
 
-/** Desktop and tablet navigation. Collapses to a labelled rail; Add stays its
+/** Desktop and tablet navigation, on a slab of dark glass: CSS, since the water
+ * scrolls by behind it, with solid colours for the tinted glass on it. Collapses to a labelled rail; Add stays its
  * first, largest item either way. The width slides: collapsing clips the
  * expanded content until the rail fades in, expanding reveals it. */
 export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
@@ -224,74 +266,81 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
   return (
     <aside
       aria-label="Menu"
-      className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-x-hidden overflow-y-auto px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-4 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex sidebar-narrow:w-23 sidebar-collapsed:px-2.5"
+      className="sticky top-0 hidden h-dvh w-66 shrink-0 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex sidebar-narrow:w-24"
     >
-      {/* Fixed width while expanded so the slide clips content instead of
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[28px] border border-white/14 bg-[#04201f]/34 [--chip-bg:color-mix(in_oklab,var(--ground-a),var(--lagoon)_8%)] [--link-bg-hover:color-mix(in_oklab,var(--ground-a),var(--lagoon)_16%)] px-3 pt-4 pb-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_32px_rgba(6,30,28,0.18)] dark:border-(--line) dark:bg-[#020d0d]/45 sidebar-collapsed:px-1.5">
+        {/* Fixed width while expanded so the slide clips content instead of
           reflowing it; the rail layout fades in once the slide ends. */}
-      <div className="flex w-56 flex-1 flex-col gap-5 sidebar-collapsed:w-full sidebar-collapsed:animate-in sidebar-collapsed:items-center sidebar-collapsed:duration-200 sidebar-collapsed:fade-in-0">
-        <Link
-          to="/app"
-          aria-label="Misi home"
-          className="flex items-center gap-2.5 px-1 no-underline"
-        >
-          <BrandMark />
-          <span className="font-display text-2xl font-bold tracking-tight text-sea-ink sidebar-collapsed:hidden">
-            Misi
-          </span>
-        </Link>
-
-        <AddButton className="h-12 w-full justify-start gap-2.5 rounded-2xl pr-3 pl-4 text-base sidebar-collapsed:size-17 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-0.5 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:p-0 sidebar-collapsed:text-xs">
-          <Plus className="size-5 sidebar-collapsed:size-6" strokeWidth={2.6} />
-          Add
-          <kbd
-            aria-hidden
-            className="ml-auto grid size-6 place-items-center rounded-md bg-(--btn-text)/15 font-sans text-xs font-bold sidebar-collapsed:hidden"
+        <div className="flex w-56.5 flex-1 flex-col gap-5 sidebar-collapsed:w-full sidebar-collapsed:animate-in sidebar-collapsed:items-center sidebar-collapsed:duration-200 sidebar-collapsed:fade-in-0">
+          <Link
+            to="/app"
+            aria-label="Misi home"
+            className="flex items-center gap-2.5 px-1 no-underline"
           >
-            N
-          </kbd>
-        </AddButton>
+            <BrandMark />
+            <span className="font-display text-2xl font-bold tracking-tight text-sea-ink sidebar-collapsed:hidden">
+              Misi
+            </span>
+          </Link>
 
-        <nav aria-label="App" className="flex w-full flex-col gap-1">
-          {SIDEBAR_NAV.map((item) => {
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={'exact' in item ? { exact: true } : undefined}
-                activeProps={{ 'aria-current': 'page' }}
-                className={sidebarLinkClassName}
+          <AddButton className="h-12 w-full justify-start gap-2.5 pr-3 pl-4 text-base sidebar-collapsed:size-16 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-0.5 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:p-0 sidebar-collapsed:text-xs">
+            <Plus
+              className="size-5 sidebar-collapsed:size-6"
+              strokeWidth={2.6}
+            />
+            Add
+            <kbd
+              aria-hidden
+              className="ml-auto grid size-6 place-items-center rounded-full bg-(--btn-text)/15 font-sans text-xs font-bold sidebar-collapsed:hidden"
+            >
+              N
+            </kbd>
+          </AddButton>
+
+          <nav aria-label="App" className="flex w-full flex-col gap-1">
+            {SIDEBAR_NAV.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  item={item}
+                  className={sidebarLinkClassName}
+                >
+                  <Icon />
+                  {item.label}
+                </NavLink>
+              )
+            })}
+          </nav>
+
+          <div className="mt-auto flex w-full flex-col gap-2">
+            {cycle && (
+              <div
+                data-glass-host=""
+                className="rounded-[1.25rem] border border-(--line) bg-(--chip-bg) px-3.5 py-3 text-[0.8rem] whitespace-nowrap text-sea-ink-soft sidebar-collapsed:hidden"
               >
-                <Icon />
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="mt-auto flex w-full flex-col gap-2">
-          {cycle && (
-            <div className="rounded-2xl border border-(--line) bg-(--chip-bg) px-3.5 py-3 text-[0.8rem] whitespace-nowrap text-sea-ink-soft sidebar-collapsed:hidden">
-              <p className="text-sm font-bold text-sea-ink">This pay month</p>
-              {cycleSummary(cycle)}
-            </div>
-          )}
-          <SidebarUserMenu />
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Open menu' : 'Collapse menu'}
-            className="h-11 justify-start rounded-xl px-3 font-semibold sidebar-collapsed:justify-center sidebar-collapsed:px-0"
-            onClick={toggle}
-          >
-            {collapsed ? (
-              <ChevronsRight className="size-5" />
-            ) : (
-              <ChevronsLeft className="size-5" />
+                <GlassLayer material="tinted" swell={false} optics={CALM} />
+                <p className="text-sm font-bold text-sea-ink">This pay month</p>
+                {cycleSummary(cycle)}
+              </div>
             )}
-            <span className="sidebar-collapsed:hidden">Collapse menu</span>
-          </Button>
+            <SidebarUserMenu />
+            <Button
+              type="button"
+              variant="ghost"
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Open menu' : 'Collapse menu'}
+              className="h-11 justify-start px-4 font-semibold sidebar-collapsed:justify-center sidebar-collapsed:px-0"
+              onClick={toggle}
+            >
+              {collapsed ? (
+                <ChevronsRight className="size-5" />
+              ) : (
+                <ChevronsLeft className="size-5" />
+              )}
+              <span className="sidebar-collapsed:hidden">Collapse menu</span>
+            </Button>
+          </div>
         </div>
       </div>
     </aside>
@@ -301,65 +350,74 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
 /** Phone-only top bar; navigation lives in the bottom tab bar. */
 export function AppMobileHeader() {
   return (
-    <header className="sticky top-0 z-20 bg-(--header-bg) pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
-      <div className="page-wrap flex h-15 items-center justify-between gap-3">
-        <Link to="/app" className="flex items-center gap-2.5 no-underline">
-          <BrandMark className="size-8.5" />
+    <header
+      data-glass-skip=""
+      className="sticky top-0 z-20 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden"
+    >
+      <div className="flex h-14 items-center justify-between gap-3 rounded-full border border-(--chip-line) bg-(--header-bg) pr-1.5 pl-2.5 shadow-[inset_0_1px_0_var(--inset-glint),0_8px_24px_rgba(6,30,28,0.22)] backdrop-blur-md">
+        <Link
+          to="/app"
+          className="flex items-center gap-2.5 rounded-full pr-3 no-underline focus-visible:outline-2 focus-visible:outline-lagoon"
+        >
+          <BrandMark className="rounded-full" />
           <span className="font-display text-xl font-bold tracking-tight text-sea-ink">
             Misi
           </span>
         </Link>
-        <Link
-          to="/app/settings"
-          aria-label="Settings"
-          activeProps={{ 'aria-current': 'page' }}
-          className={cn(
-            buttonVariants({ variant: 'ghost', size: 'icon' }),
-            'size-11 text-sea-ink data-[status=active]:bg-white/12',
-          )}
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="size-11 text-sea-ink data-[status=active]:bg-white/16"
         >
-          <Settings className="size-5" />
-        </Link>
+          <Link
+            to="/app/settings"
+            aria-label="Settings"
+            activeProps={{ 'aria-current': 'page' }}
+          >
+            <Settings className="size-5" />
+          </Link>
+        </Button>
       </div>
     </header>
   )
 }
 
 const bottomNavLinkClassName =
-  'flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-semibold text-sea-ink-soft no-underline outline-none transition-colors hover:text-sea-ink focus-visible:ring-2 focus-visible:ring-lagoon/40 data-[status=active]:font-extrabold data-[status=active]:text-lagoon-deep [&_svg]:size-5.5 [&_svg]:shrink-0'
+  'flex h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold text-white/85! no-underline outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-white data-[status=active]:font-extrabold data-[status=active]:text-[#10302f]! dark:data-[status=active]:bg-[#cdece6] [&_svg]:size-5.5 [&_svg]:shrink-0'
 
 function BottomNavLink({ item }: { item: (typeof APP_NAV)[number] }) {
   const Icon = item.icon
   return (
-    <Link
-      to={item.to}
-      activeOptions={'exact' in item ? { exact: true } : undefined}
-      activeProps={{ 'aria-current': 'page' }}
-      className={bottomNavLinkClassName}
-    >
+    <NavLink item={item} className={bottomNavLinkClassName}>
       <Icon />
       <span className="max-w-full truncate">{item.label}</span>
-    </Link>
+    </NavLink>
   )
 }
 
-/** Phone tab bar with Add raised in the middle, reachable from every page. */
+/** Phone tab bar floating over the page, with Add raised in the middle,
+ * reachable from every page. Tinted glass: clear glass would picture the page
+ * again on every frame of a scroll, which drops frames on a phone. */
 export function AppBottomNav() {
   const [home, budget, debts, categories] = APP_NAV
   return (
     <nav
       aria-label="App"
-      className="app-surface fixed inset-x-0 bottom-0 z-30 grid h-(--app-bottom-nav-h) grid-cols-5 border-t border-(--line) bg-(--card-solid) shadow-[0_-8px_24px_rgba(6,30,28,0.18)] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] md:hidden"
+      data-glass-skip=""
+      data-glass-host=""
+      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 grid h-16 grid-cols-5 items-center rounded-full border border-white/20 bg-[#17555a] dark:bg-[#143a3b] px-1.5 md:hidden"
     >
+      <GlassLayer material="tinted" swell={false} optics={BAR_GLASS} />
       <BottomNavLink item={home} />
       <BottomNavLink item={budget} />
-      <div className="flex flex-col items-center justify-end pb-1.5">
-        <AddButton className="-mt-7 size-15 rounded-[50%/46%_46%_54%_54%] border-4 border-(--card-solid) p-0 shadow-lg [--btn-a:var(--lagoon)] [--btn-b:var(--lagoon)] [--btn-text:#0d3337] dark:[--btn-text:#06231d]">
+      <div className="flex flex-col items-center self-end pb-2">
+        <AddButton className="-mt-8 size-15 p-0 [--btn-a:#62cbc4] [--btn-text:#06282c] dark:[--btn-a:#60d7cf] dark:[--btn-text:#06231d]">
           <Plus className="size-6.5" strokeWidth={2.6} />
         </AddButton>
         <span
           aria-hidden
-          className="mt-0.5 text-[0.6875rem] font-extrabold text-lagoon-deep"
+          className="mt-0.5 text-[0.6875rem] font-extrabold text-white"
         >
           Add
         </span>

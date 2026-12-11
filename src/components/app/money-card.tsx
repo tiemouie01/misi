@@ -15,7 +15,7 @@ import {
   MoveMoneyDialog,
 } from '#/components/app/account-dialogs'
 import { spendingEnvelopeBalance } from '../../../shared/savings'
-import { Button, buttonVariants } from '#/components/ui/button'
+import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
 import {
   accountKindColor,
@@ -66,7 +66,7 @@ export function MoneyCard({
   const usingSavings = freeToSpend < 0
 
   return (
-    <Card variant="panel" className={cn('gap-0 p-4 sm:p-5', className)}>
+    <Card variant="panel" glass className={cn('gap-0 p-4 sm:p-5', className)}>
       <h2 className="px-1 text-lg font-bold text-sea-ink">
         Where your money is
       </h2>
@@ -75,7 +75,7 @@ export function MoneyCard({
           The -mx-2/px-3 inset lines the rows up with the accounts below. */}
       <div
         className={cn(
-          '-mx-2 mt-3 divide-y divide-(--line) rounded-2xl px-3',
+          '-mx-2 mt-3 divide-y divide-(--line) rounded-[1.25rem] px-3 shadow-[inset_0_1.5px_4px_var(--well-shade),0_1px_0_var(--inset-glint)]',
           usingSavings ? 'bg-coral/10' : 'bg-lagoon-deep/6',
         )}
       >
@@ -135,7 +135,7 @@ export function MoneyCard({
           return (
             <li key={account.id} className="flex items-center gap-3 px-1 py-3">
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-xl"
+                className="grid size-9 shrink-0 place-items-center rounded-full shadow-[inset_0_1px_0_var(--inset-glint)]"
                 style={{
                   background: `color-mix(in oklab, ${color} 14%, transparent)`,
                   color,
@@ -177,13 +177,11 @@ export function MoneyCard({
         Add account
       </Button>
 
-      <Link
-        to="/app"
-        search={{ task: 'reconcile' }}
-        className={cn(buttonVariants({ variant: 'secondary' }), 'mt-4 w-full')}
-      >
-        Check my real balances
-      </Link>
+      <Button asChild className="mt-4 w-full">
+        <Link to="/app" search={{ task: 'reconcile' }}>
+          Check my real balances
+        </Link>
+      </Button>
 
       <MoveMoneyDialog
         open={moveOpen}

@@ -2,6 +2,7 @@ import * as React from 'react'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { Select as SelectPrimitive } from 'radix-ui'
 
+import { GlassPane } from '#/components/ui/glass-pane'
 import { cn } from '#/lib/utils'
 
 function Select({
@@ -35,11 +36,12 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        'flex w-fit items-center justify-between gap-2 rounded-xl border border-(--chip-line) bg-(--chip-bg) px-3 py-2 text-sm whitespace-nowrap text-sea-ink shadow-sm transition-[border-color,box-shadow,background-color] outline-none',
-        'focus-visible:border-lagoon-deep focus-visible:ring-2 focus-visible:ring-lagoon/25',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        'aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20',
-        'data-[placeholder]:text-sea-ink-soft/70 data-[size=default]:h-10 data-[size=sm]:h-8',
+        'flex w-fit items-center justify-between gap-2 glass-well rounded-xl border px-3 py-2 text-sm whitespace-nowrap text-sea-ink transition-[border-color,box-shadow,background-color] outline-none',
+        // `.glass-well` sets the border and shadow, so states need `!` or an outline.
+        'focus-visible:border-lagoon-deep! focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-lagoon-deep focus-visible:outline-solid',
+        'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none!',
+        'aria-invalid:border-coral-deep! aria-invalid:bg-coral/10! aria-invalid:outline-coral-deep',
+        'data-[placeholder]:text-sea-ink-soft/85 data-[size=default]:h-10 data-[size=sm]:h-8',
         '*:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2',
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-sea-ink-soft",
         className,
@@ -48,7 +50,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4 opacity-50" />
+        <ChevronDownIcon className="size-4 opacity-70" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
@@ -65,8 +67,10 @@ function SelectContent({
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         data-slot="select-content"
+        data-glass-host=""
+        data-glass-skip=""
         className={cn(
-          'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-(--line) bg-(--card-solid) text-sea-ink shadow-(--card-lift) data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          'glass-pane relative z-50 flex max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) flex-col rounded-[22px] border border-(--frost-line) bg-(--card-solid) text-sea-ink shadow-(--card-lift) data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           position === 'popper' &&
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
           className,
@@ -75,10 +79,11 @@ function SelectContent({
         align={align}
         {...props}
       >
+        <GlassPane floating />
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           className={cn(
-            'p-1.5',
+            'rounded-[inherit] p-1.5',
             position === 'popper' &&
               'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1',
           )}
@@ -116,7 +121,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 rounded-xl py-2 pr-8 pl-2.5 text-sm font-semibold outline-hidden select-none focus:bg-lagoon-deep/10 focus:text-sea-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-sea-ink-soft *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex w-full cursor-default items-center gap-2 rounded-xl py-2 pr-8 pl-2.5 text-sm font-semibold outline-hidden select-none focus:bg-lagoon-deep/14 focus:text-sea-ink focus:shadow-[inset_0_1px_0_var(--inset-glint)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-sea-ink-soft *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}
@@ -126,7 +131,7 @@ function SelectItem({
         className="absolute right-2.5 flex size-3.5 items-center justify-center"
       >
         <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          <CheckIcon className="size-4 text-lagoon-deep" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
@@ -158,7 +163,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpButton
       data-slot="select-scroll-up-button"
       className={cn(
-        'flex cursor-default items-center justify-center py-1',
+        'flex cursor-default items-center justify-center py-1.5 text-sea-ink-soft',
         className,
       )}
       {...props}
@@ -176,7 +181,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownButton
       data-slot="select-scroll-down-button"
       className={cn(
-        'flex cursor-default items-center justify-center py-1',
+        'flex cursor-default items-center justify-center py-1.5 text-sea-ink-soft',
         className,
       )}
       {...props}

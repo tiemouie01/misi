@@ -1,4 +1,4 @@
-import { Card } from '#/components/ui/card'
+import { GlassTile } from '#/components/app/home-glass'
 import { useMoneyFormat } from '#/lib/use-transaction-currency'
 
 import type { Debt } from '#/lib/app-data'
@@ -33,7 +33,7 @@ export function DebtsSummary({ debts }: { debts: Debt[] }) {
         </p>
       </section>
 
-      <Card variant="panel" className="gap-1.5 p-4 sm:gap-2 sm:p-5">
+      <GlassTile className="gap-1.5 p-4 sm:gap-2 sm:p-5">
         <h2 className="text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
           Owed to you
         </h2>
@@ -43,9 +43,9 @@ export function DebtsSummary({ debts }: { debts: Debt[] }) {
         <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">
           {owedToYou > 0 ? `From ${people(owed.length)}` : 'Nobody owes you'}
         </p>
-      </Card>
+      </GlassTile>
 
-      <Card variant="panel" className="gap-1.5 p-4 sm:gap-2 sm:p-5">
+      <GlassTile className="gap-1.5 p-4 sm:gap-2 sm:p-5">
         <h2 className="text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
           Open debts
         </h2>
@@ -55,7 +55,7 @@ export function DebtsSummary({ debts }: { debts: Debt[] }) {
         <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">
           {archivedCount > 0 ? `${archivedCount} archived` : 'None archived'}
         </p>
-      </Card>
+      </GlassTile>
     </div>
   )
 }

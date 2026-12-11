@@ -17,7 +17,11 @@ import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import { AddAccountDialog } from '#/components/app/account-dialogs'
 import { useQuickAdd } from '#/components/app/quick-add-provider'
-import { SettingsSection } from '#/components/settings/settings-section'
+import {
+  beadClassName,
+  SettingsSection,
+  sheetClassName,
+} from '#/components/settings/settings-section'
 import { useSettingsData } from '#/components/settings/use-settings-data'
 import {
   AlertDialog,
@@ -141,15 +145,15 @@ export function AccountsSection() {
   return (
     <SettingsSection
       title="Accounts"
+      glass={false}
       icon={Landmark}
       description="Rename accounts, choose which count toward spendable, or remove ones you no longer use."
     >
-      <div className="-my-1 flex flex-col">
-        {active.map((account, index) => (
+      <div className="flex flex-col gap-2.5">
+        {active.map((account) => (
           <AccountRow
             key={account.id}
             account={account}
-            divided={index > 0}
             onToggleSpendable={(checked) =>
               void toggleSpendable(account, checked)
             }
@@ -160,8 +164,8 @@ export function AccountsSection() {
       </div>
       <Button
         type="button"
-        variant="ghost"
-        className="mt-1 -ml-2 justify-start px-2 text-lagoon-deep"
+        variant="secondary"
+        className="mt-4 w-full sm:w-auto"
         onClick={() => setAddOpen(true)}
       >
         <Plus />
@@ -276,13 +280,11 @@ export function AccountsSection() {
 
 function AccountRow({
   account,
-  divided,
   onToggleSpendable,
   onEdit,
   onRemove,
 }: {
   account: Account
-  divided: boolean
   onToggleSpendable: (checked: boolean) => void
   onEdit: () => void
   onRemove: () => void
@@ -293,16 +295,13 @@ function AccountRow({
 
   return (
     <div
-      className={cn(
-        'flex flex-col gap-2 py-3',
-        divided && 'border-t border-(--line)',
-      )}
+      className={cn(sheetClassName, 'flex flex-col gap-2 p-3 sm:p-4 sm:pb-3')}
     >
       <div className="flex items-center gap-3">
         <span
-          className="grid size-9 shrink-0 place-items-center rounded-xl"
+          className={beadClassName}
           style={{
-            background: `color-mix(in oklab, ${color} 14%, transparent)`,
+            background: `color-mix(in oklab, ${color} 18%, transparent)`,
             color,
           }}
         >
@@ -318,8 +317,8 @@ function AccountRow({
           {formatAccountAmount(account)}
         </p>
       </div>
-      {/* Indented past the icon so the controls line up with the name. */}
-      <div className="flex items-center justify-between gap-3 pl-12">
+      {/* From `sm`, indented past the icon so the controls line up with the name. */}
+      <div className="flex items-center justify-between gap-3 sm:pl-13">
         <div className="flex min-w-0 items-center gap-2.5">
           <Switch
             id={switchId}
@@ -327,10 +326,7 @@ function AccountRow({
             checked={isSpendableAccount(account)}
             onCheckedChange={onToggleSpendable}
           />
-          <Label
-            htmlFor={switchId}
-            className="mb-0 text-sm! font-semibold! normal-case! tracking-normal! text-sea-ink-soft"
-          >
+          <Label htmlFor={switchId} className="text-sea-ink-soft">
             Counts toward spendable
           </Label>
         </div>
@@ -548,7 +544,7 @@ function RemoveAccountDialog({
               <AlertDialogFooter>
                 <AlertDialogCancel>Close</AlertDialogCancel>
                 {isSpendableAccount(current) && (
-                  <Button asChild variant="secondary">
+                  <Button asChild variant="secondary" className="text-sea-ink!">
                     <Link
                       to="/app/settings"
                       search={{ task: 'reconcile' }}

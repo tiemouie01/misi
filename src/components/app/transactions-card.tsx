@@ -230,7 +230,7 @@ function TransactionRow({
   const content = (
     <>
       <span
-        className="grid size-10 place-items-center rounded-xl"
+        className="grid size-10 place-items-center rounded-full shadow-[inset_0_1px_0_var(--inset-glint)]"
         style={{
           background: `color-mix(in oklab, ${copy.color} 14%, transparent)`,
           color: copy.color,

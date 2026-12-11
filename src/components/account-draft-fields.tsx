@@ -29,7 +29,7 @@ export function AccountDraftFields({
   onRemove?: () => void
 }) {
   return (
-    <div className="space-y-2 rounded-2xl border border-(--line) p-3">
+    <div className="space-y-2 rounded-3xl border border-lagoon-deep/18 bg-[color-mix(in_srgb,var(--lagoon)_10%,var(--card-solid))] p-3.5">
       {!account.isPreset ? (
         <div className="flex items-start gap-2">
           <Input

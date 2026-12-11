@@ -9,6 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { AccountPicker } from '#/components/app/account-picker'
 import { CategoryPicker } from '#/components/app/category-picker'
+import { GlassLens } from '#/components/liquid-glass/glass-lens'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Calendar } from '#/components/ui/calendar'
@@ -27,6 +28,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#/components/ui/popover'
+import { LensHighlight, lensItemClassName } from '#/components/ui/toggle'
 import {
   currencyToMwk,
   formatK,
@@ -139,9 +141,15 @@ const KEYPAD_KEYS = [
 
 const OPERATOR_KEYS = new Set(['/', '*', '-', '+'])
 
-// Borderless soft-teal keys so the pad sits quietly on the framed sheet.
-const KEYPAD_KEY_CLASS =
-  'h-auto min-w-0 rounded-2xl bg-lagoon-deep/8 px-0 py-3.5 text-lg font-semibold text-sea-ink hover:bg-lagoon-deep/14 active:scale-95'
+// Glass keys drawn in CSS: real glass on all sixteen would slow the sheet down.
+// Lit along the top, pooling teal at the bottom, sinking as they're pressed.
+const GLASS_KEY_CLASS =
+  'border border-lagoon-deep/18 bg-linear-to-b from-(--card-solid) to-lagoon/22 text-sea-ink shadow-[inset_0_1.5px_0_var(--inset-glint),inset_0_-7px_10px_-7px_var(--lagoon),0_2px_5px_-1px_var(--well-shade)] hover:border-lagoon-deep/50 hover:to-lagoon/34 hover:text-sea-ink active:scale-[0.96] active:to-lagoon/45 active:shadow-[inset_0_3px_8px_-1px_var(--well-shade)]'
+
+const KEYPAD_KEY_CLASS = cn(
+  GLASS_KEY_CLASS,
+  'h-14 min-w-0 touch-manipulation rounded-[20px] px-0 text-xl font-semibold',
+)
 
 const KEY_LABELS: Partial<Record<string, { symbol: string; name: string }>> = {
   '.': { symbol: '.', name: 'Decimal point' },
@@ -206,8 +214,8 @@ function TransactionDatePicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          className="h-10 w-[9.25rem] max-w-full shrink justify-start rounded-xl px-3 font-semibold shadow-sm"
+          variant="ghost"
+          className="h-10 w-[9.25rem] max-w-full shrink justify-start glass-well rounded-xl border px-3 font-semibold text-sea-ink"
           aria-label="Transaction date"
         >
           <CalendarIcon className="size-4 shrink-0 text-lagoon-deep" />
@@ -227,6 +235,59 @@ function TransactionDatePicker({
         />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Looks like a `ToggleGroup`, as plain pressed buttons. */
+function ModeSwitch({
+  modes,
+  mode,
+  onSelect,
+}: {
+  modes: TxnType[]
+  mode: TxnType
+  onSelect: (mode: TxnType) => void
+}) {
+  // The lens measures the page as it mounts, which would hold up the sheet.
+  const [lens, setLens] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLens(true), 400)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return (
+    <div
+      data-glass-host=""
+      className={cn(
+        'relative isolate mr-11 grid h-13 min-w-0 gap-0.5 rounded-full bg-(--track) p-1 sm:h-10',
+        modes.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
+      )}
+    >
+      {lens && <GlassLens value={mode} />}
+      {modes.map((type) => (
+        <Button
+          key={type}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={mode === type}
+          data-state={mode === type ? 'on' : 'off'}
+          className={cn(
+            lensItemClassName,
+            'h-full w-full min-w-0 px-1 text-[0.6875rem] font-bold hover:bg-transparent data-[state=on]:hover:text-(--lens-ink) min-[360px]:text-xs sm:px-1.5',
+          )}
+          onClick={() => onSelect(type)}
+        >
+          <LensHighlight selected={mode === type}>
+            <span className="truncate">
+              {type === 'claim'
+                ? 'Debt'
+                : `${type[0].toUpperCase()}${type.slice(1)}`}
+            </span>
+          </LensHighlight>
+        </Button>
+      ))}
+    </div>
   )
 }
 
@@ -290,8 +351,11 @@ function RecentChips({
           <Button
             key={oneTapRecentKey(recent)}
             type="button"
-            variant="secondary"
-            className="h-auto min-h-10 max-w-full px-3.5 py-2 font-semibold sm:min-h-0"
+            variant="ghost"
+            className={cn(
+              GLASS_KEY_CLASS,
+              'h-auto min-h-10 max-w-full px-3.5 py-2 font-semibold sm:min-h-0',
+            )}
             onClick={() => onSelect(recent)}
           >
             <Icon className="size-4" style={{ color: category.color }} />
@@ -952,7 +1016,11 @@ export function QuickAddSheet({
         if (!nextOpen) onClose()
       }}
     >
-      <DialogContent sheet className="gap-0 overflow-x-hidden sm:max-w-md">
+      <DialogContent
+        sheet
+        className="sm:max-w-md"
+        bodyClassName="isolate scroll-pt-20 scroll-pb-24 gap-0 overflow-x-hidden pt-0"
+      >
         <DialogTitle className="sr-only">
           {isAutoSave
             ? 'Edit auto-save'
@@ -967,49 +1035,35 @@ export function QuickAddSheet({
               ? 'Update the transaction details.'
               : 'Enter an amount and optional transaction details.'}
         </DialogDescription>
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-(--line) sm:hidden" />
-        {isAutoSave ? (
-          <p className="mr-11 text-lg leading-tight font-bold text-sea-ink">
-            Auto-save → Savings
+        <div className="sticky top-0 z-10 -mx-(--dialog-p) border-b border-(--line) bg-(--pane-solid) px-(--dialog-p) py-2.5 sm:py-3.5">
+          <div className="absolute top-1 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-(--line) sm:hidden" />
+          {isAutoSave || (isEditing && initial.mode === 'claim') ? (
+            <p className="mr-11 flex min-h-11 items-center text-lg leading-tight font-bold text-sea-ink sm:min-h-10">
+              {isAutoSave
+                ? 'Auto-save → Savings'
+                : claimActionLabel(claimAction, adjustPolarity)}
+            </p>
+          ) : (
+            <ModeSwitch
+              modes={
+                isEditing
+                  ? ['expense', 'income', 'transfer']
+                  : ['expense', 'income', 'transfer', 'claim']
+              }
+              mode={mode}
+              onSelect={switchMode}
+            />
+          )}
+        </div>
+        {/* The amount, in a window onto the water. */}
+        <div className="mt-4 flex min-h-32 min-w-0 flex-col items-center justify-center rounded-[26px] bg-[radial-gradient(120%_90%_at_50%_-15%,var(--lit-crest),transparent_70%),radial-gradient(70%_60%_at_100%_120%,var(--lit-wave),transparent),linear-gradient(170deg,var(--window-a),var(--ground-b))] px-4 py-3 text-center text-white shadow-[inset_0_2px_8px_rgba(0,0,0,0.28),inset_0_-1px_0_rgba(255,255,255,0.22),0_1px_0_var(--inset-glint)] [--window-a:var(--ground-a)] dark:[--window-a:#1b5c5b]">
+          <p className="text-sm font-semibold text-white/85">
+            Amount ({amountCurrency})
           </p>
-        ) : isEditing && initial.mode === 'claim' ? (
-          <p className="mr-11 text-lg leading-tight font-bold text-sea-ink">
-            {claimActionLabel(claimAction, adjustPolarity)}
-          </p>
-        ) : (
-          <div
-            className={`mr-11 grid h-13 min-w-0 gap-0.5 rounded-full border border-(--chip-line) bg-(--chip-bg) p-1 sm:mr-11 sm:h-10 sm:gap-1 ${
-              isEditing ? 'grid-cols-3' : 'grid-cols-4'
-            }`}
-          >
-            {(isEditing
-              ? (['expense', 'income', 'transfer'] as const)
-              : (['expense', 'income', 'transfer', 'claim'] as const)
-            ).map((type) => (
-              <Button
-                key={type}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={mode === type}
-                className="h-full min-w-0 w-full rounded-full px-1 text-[0.6875rem] text-sea-ink-soft min-[360px]:text-xs sm:px-1.5 shadow-none hover:text-sea-ink aria-pressed:bg-lagoon-deep/15 aria-pressed:font-bold aria-pressed:text-lagoon-deep aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-lagoon-deep/35"
-                onClick={() => switchMode(type)}
-              >
-                <span className="truncate">
-                  {type === 'claim'
-                    ? 'Debt'
-                    : `${type[0].toUpperCase()}${type.slice(1)}`}
-                </span>
-              </Button>
-            ))}
-          </div>
-        )}
-        <div className="mt-5 min-w-0 text-center">
-          <p className="field-label">Amount ({amountCurrency})</p>
           <p
             aria-live="polite"
             aria-atomic="true"
-            className={`mt-1 max-w-full font-extrabold tracking-tight tabular-nums ${isExpression ? 'text-2xl leading-tight break-words' : 'truncate text-[2.6rem]'} ${digits ? 'text-sea-ink' : 'text-sea-ink-soft/50'}`}
+            className={`mt-1 max-w-full font-extrabold tracking-tight tabular-nums ${isExpression ? 'text-2xl leading-tight break-words' : 'truncate text-[2.6rem]'} ${digits ? '' : 'text-white/60'}`}
           >
             {amountDisplay}
           </p>
@@ -1019,7 +1073,7 @@ export function QuickAddSheet({
               variant="ghost"
               size="sm"
               disabled={!amountIsValid}
-              className={`mt-1 text-lg font-bold tabular-nums disabled:opacity-100 ${amountIsValid ? 'text-lagoon-deep' : 'text-coral-deep'}`}
+              className={`mt-1 text-lg font-bold tabular-nums hover:bg-white/10 hover:text-white disabled:opacity-100 ${amountIsValid ? 'text-[#b8efe5]' : 'text-[#ffc9b8]'}`}
               onClick={commitExpression}
             >
               {expressionPreview}
@@ -1031,7 +1085,7 @@ export function QuickAddSheet({
           fromAccount.currency !== toAccount.currency &&
           conversionRate > 0 &&
           amountMwk > 0 ? (
-            <p className="mt-2 text-sm text-sea-ink-soft">
+            <p className="mt-1 text-sm text-white/85">
               {formatTransferLeg(fromAccount, amountMwk, conversionRate, '−')}
               {' → '}
               {formatTransferLeg(toAccount, amountMwk, conversionRate, '+')}
@@ -1073,7 +1127,7 @@ export function QuickAddSheet({
                 className={cn(
                   KEYPAD_KEY_CLASS,
                   OPERATOR_KEYS.has(key) &&
-                    'bg-lagoon-deep/16 text-lagoon-deep hover:bg-lagoon-deep/22',
+                    'from-lagoon/25 to-lagoon/45 text-2xl text-(--btn-a) hover:to-lagoon/58 hover:text-(--btn-a) dark:text-lagoon-deep active:to-lagoon/70',
                 )}
                 onClick={() => appendDigits(key)}
               >

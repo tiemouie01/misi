@@ -15,51 +15,50 @@ import type { ToasterProps } from 'sonner'
 const Toaster = ({ ...props }: ToasterProps) => {
   const isDark = useIsDarkTheme()
 
+  // Glass doesn't picture toasts passing over it.
   return (
-    <Sonner
-      theme={isDark ? 'dark' : 'light'}
-      position="top-center"
-      offset={{ top: '5.5rem' }}
-      mobileOffset={{ top: '5rem' }}
-      closeButton
-      className="toaster group"
-      icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
-      }}
-      style={
-        {
-          '--normal-bg': 'var(--card-solid)',
-          '--normal-text': 'var(--sea-ink)',
-          '--normal-border': 'var(--line)',
-          '--success-bg': 'var(--card-solid)',
-          '--success-text': 'var(--sea-ink)',
-          '--success-border': 'var(--line)',
-          '--error-bg':
-            'color-mix(in oklab, var(--coral) 10%, var(--card-solid))',
-          '--error-text': 'var(--coral-deep)',
-          '--error-border':
-            'color-mix(in oklab, var(--coral) 25%, transparent)',
-          '--border-radius': '1rem',
-        } as CSSProperties
-      }
-      toastOptions={{
-        classNames: {
-          toast:
-            'rounded-2xl border border-(--line) bg-(--card-solid) text-sea-ink shadow-lg',
-          title: 'text-sm font-semibold text-sea-ink',
-          description: 'text-sm text-sea-ink-soft',
-          success: 'text-sea-ink',
-          error: 'border-coral/25 bg-coral/8 text-coral-deep',
-          closeButton: "after:absolute after:-inset-3 after:content-['']",
-          icon: 'text-lagoon-deep group-data-[type=error]:text-coral-deep',
-        },
-      }}
-      {...props}
-    />
+    <div data-glass-skip="">
+      <Sonner
+        theme={isDark ? 'dark' : 'light'}
+        position="top-center"
+        offset={{ top: '5.5rem' }}
+        mobileOffset={{ top: '5rem' }}
+        closeButton
+        className="toaster group"
+        icons={{
+          success: <CircleCheckIcon className="size-4" />,
+          info: <InfoIcon className="size-4" />,
+          warning: <TriangleAlertIcon className="size-4" />,
+          error: <OctagonXIcon className="size-4" />,
+          loading: <Loader2Icon className="size-4 animate-spin" />,
+        }}
+        style={
+          {
+            '--normal-bg': 'var(--card-solid)',
+            '--normal-bg-hover': 'var(--pane-solid)',
+            '--normal-text': 'var(--sea-ink)',
+            '--normal-border': 'var(--frost-line)',
+            '--normal-border-hover': 'var(--lagoon-deep)',
+            '--border-radius': '1.375rem',
+          } as CSSProperties
+        }
+        toastOptions={{
+          // `!` because Sonner's own styles come later and are more specific.
+          classNames: {
+            toast:
+              'group/toast font-sans! shadow-[inset_0_1px_0_var(--inset-glint),var(--card-lift)]!',
+            title: 'text-sm font-semibold! text-sea-ink',
+            description: 'text-sm text-sea-ink-soft!',
+            error:
+              'border-coral/45! bg-[color-mix(in_oklab,var(--coral)_16%,var(--card-solid))]!',
+            closeButton:
+              "border-(--line)! bg-(--card-solid)! shadow-sm hover:bg-(--pane-solid)! after:absolute after:-inset-3 after:content-['']",
+            icon: 'text-lagoon-deep group-data-[type=error]/toast:text-coral-deep group-data-[type=success]/toast:text-palm group-data-[type=warning]/toast:text-sun',
+          },
+        }}
+        {...props}
+      />
+    </div>
   )
 }
 
