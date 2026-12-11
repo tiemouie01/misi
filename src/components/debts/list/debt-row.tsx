@@ -6,6 +6,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 
+import { Bead, PebbleRow } from '#/components/debts/glass-list'
 import { Button } from '#/components/ui/button'
 import { useMoneyFormat } from '#/lib/use-transaction-currency'
 import { cn } from '#/lib/utils'
@@ -25,24 +26,23 @@ export function DebtRow({
   const Icon = youOwe ? ArrowUpRight : ArrowDownLeft
 
   return (
-    <li className="flex items-center gap-1">
+    <PebbleRow>
       <Link
         to="/app/debts/$debtId"
         params={{ debtId: debt.id }}
-        className="group flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-1 py-3 no-underline transition-colors hover:bg-(--chip-bg) sm:px-2"
+        className="group flex min-w-0 flex-1 items-center gap-3 rounded-[inherit] px-3 py-3 no-underline outline-none focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid"
       >
-        <span
-          className={cn(
-            'grid size-10 shrink-0 place-items-center rounded-xl',
+        <Bead
+          color={
             debt.archived
-              ? 'bg-(--chip-bg) text-sea-ink-soft'
+              ? 'var(--sea-ink-soft)'
               : youOwe
-                ? 'bg-coral/12 text-coral-deep'
-                : 'bg-palm/12 text-palm',
-          )}
+                ? 'var(--coral)'
+                : 'var(--palm)'
+          }
         >
           <Icon className="size-[1.125rem]" />
-        </span>
+        </Bead>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold text-sea-ink">
             {debt.name}
@@ -53,11 +53,11 @@ export function DebtRow({
         </span>
         <span
           className={cn(
-            'shrink-0 font-bold tabular-nums',
+            'shrink-0 text-[1.05rem] font-extrabold tabular-nums',
             debt.archived
               ? 'text-sea-ink-soft'
               : youOwe
-                ? 'text-coral-deep'
+                ? 'text-[color-mix(in_oklab,var(--coral-deep),var(--sea-ink)_28%)]'
                 : 'text-palm',
           )}
         >
@@ -72,13 +72,13 @@ export function DebtRow({
           type="button"
           variant="ghost"
           size="icon"
-          className="text-lagoon-deep"
+          className="mr-2 text-lagoon-deep"
           aria-label={`Restore ${debt.name}`}
           onClick={() => onRestore(debt)}
         >
           <ArchiveRestore className="size-4" />
         </Button>
       )}
-    </li>
+    </PebbleRow>
   )
 }

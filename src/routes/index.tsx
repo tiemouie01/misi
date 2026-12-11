@@ -10,14 +10,19 @@ import {
   Zap,
 } from 'lucide-react'
 
+import { GlassTile } from '#/components/app/home-glass'
 import { AppPreview } from '#/components/marketing/app-preview'
+import { GlassBar, PILL_GLASS } from '#/components/marketing/glass-bar'
 import { BrandMark, MisiMark } from '#/components/misi-mark'
 import { ThemeToggle } from '#/components/theme-toggle'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
+import { GlassButton } from '#/components/ui/glass-button'
 import { Card } from '#/components/ui/card'
 import { CYCLE, formatK, seedAccounts, seedReconcile } from '#/lib/app-data'
 import { WaterWaves } from '#/components/water'
+
+import type { LucideIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -82,7 +87,7 @@ const gaps = reconcileRows.filter((row) => row.drift).length
 
 function Header() {
   return (
-    <header className="page-wrap flex items-center justify-between gap-4 py-4">
+    <GlassBar>
       <a href="#top" className="flex items-center gap-2.5 no-underline">
         <BrandMark />
         <span className="font-display text-2xl font-bold tracking-tight text-sea-ink">
@@ -101,12 +106,24 @@ function Header() {
         </a>
       </nav>
       <div className="flex items-center gap-2">
-        <ThemeToggle compact />
+        {/* The smallest phones only have room for the button. */}
+        <div className="max-[359px]:hidden">
+          <ThemeToggle compact />
+        </div>
         <Button asChild className="h-10 px-5">
           <Link to="/app">Open app</Link>
         </Button>
       </div>
-    </header>
+    </GlassBar>
+  )
+}
+
+/** An icon in a bubble, like the ones in the water. */
+function IconBubble({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="grid size-13 shrink-0 place-items-center rounded-full border border-(--chip-line) bg-[radial-gradient(circle_at_35%_30%,var(--lit-bubble),transparent_78%)] text-lagoon-deep">
+      <Icon className="size-6" strokeWidth={2} />
+    </span>
   )
 }
 
@@ -129,12 +146,12 @@ function Home() {
 
       <main className="page-wrap">
         <section className="pt-10 pb-12 sm:pt-16 sm:pb-16">
-          <div className="mx-auto max-w-3xl text-center">
+          <div className="mx-auto max-w-4xl text-center">
             <p className="rise-in text-sm font-semibold text-sea-ink-soft">
               Money app for Malawi
             </p>
             <h1
-              className="font-display rise-in mt-3 text-[2.75rem] leading-[1.04] font-bold tracking-tight text-sea-ink sm:text-6xl"
+              className="font-display rise-in mt-3 text-[2.75rem] leading-[1.04] font-bold tracking-tight text-sea-ink sm:text-6xl lg:text-7xl"
               style={{ animationDelay: '80ms' }}
             >
               Money flows.
@@ -149,24 +166,27 @@ function Home() {
               Banks, mobile money, cash and savings in one place. See how much
               you can spend until payday.
             </p>
-            <div
-              className="rise-in mt-8 flex flex-wrap items-center justify-center gap-3.5"
-              style={{ animationDelay: '240ms' }}
-            >
-              <Button asChild size="lg" className="group h-12 px-6">
+            {/* Glass stands still: it pictures the page from where it is. */}
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+              <Button
+                asChild
+                size="lg"
+                className="group h-14 px-8 text-[1.05rem]"
+              >
                 <Link to="/app">
                   Start tracking
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </Button>
-              <Button
+              <GlassButton
                 asChild
-                variant="secondary"
+                tint={0.25}
+                optics={PILL_GLASS}
                 size="lg"
-                className="h-12 px-6 text-sea-ink!"
+                className="h-14 border border-(--chip-line) bg-(--chip-bg) px-8 text-[1.05rem] text-sea-ink!"
               >
                 <a href="#flow">See how it works</a>
-              </Button>
+              </GlassButton>
             </div>
             <div
               className="rise-in mt-7 flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm font-semibold text-sea-ink-soft"
@@ -181,10 +201,7 @@ function Home() {
             </div>
           </div>
 
-          <div
-            className="rise-in mt-12 sm:mt-16"
-            style={{ animationDelay: '400ms' }}
-          >
+          <div className="mt-12 sm:mt-16">
             <AppPreview />
           </div>
         </section>
@@ -195,28 +212,21 @@ function Home() {
             title="From payday to savings, step by step."
           />
           <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-            {flowSteps.map((s, i) => (
-              <Card
-                key={s.step}
-                variant="panel"
-                className="rise-in gap-0 p-5 sm:p-6"
-                style={{ animationDelay: `${i * 120}ms` }}
-              >
+            {flowSteps.map((s) => (
+              <GlassTile key={s.step} className="p-6 sm:p-7">
                 <div className="flex items-center justify-between">
-                  <span className="grid size-11 place-items-center rounded-xl bg-lagoon-deep/10 text-lagoon-deep">
-                    <s.icon className="size-5" strokeWidth={2.2} />
-                  </span>
-                  <span className="grid size-8 place-items-center rounded-full bg-(--chip-bg) text-sm font-bold text-sea-ink-soft">
+                  <IconBubble icon={s.icon} />
+                  <span className="font-display text-4xl leading-none font-bold text-lagoon-deep/70">
                     {s.step}
                   </span>
                 </div>
-                <h3 className="mt-4 text-lg font-bold text-sea-ink">
+                <h3 className="mt-5 text-xl font-bold text-sea-ink">
                   {s.title}
                 </h3>
                 <p className="mt-1.5 leading-relaxed text-sea-ink-soft">
                   {s.body}
                 </p>
-              </Card>
+              </GlassTile>
             ))}
           </div>
         </section>
@@ -224,23 +234,16 @@ function Home() {
         <section id="features" className="scroll-mt-6 py-12 sm:py-16">
           <SectionHeading kicker="Why Misi" title="Simple, and honest." />
           <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-            {features.map((f, i) => (
-              <Card
-                key={f.title}
-                variant="panel"
-                className="rise-in gap-0 p-5 sm:p-6"
-                style={{ animationDelay: `${i * 100}ms` }}
-              >
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-lagoon-deep/10 text-lagoon-deep">
-                  <f.icon className="size-5" strokeWidth={2.2} />
-                </span>
-                <h3 className="mt-4 text-lg font-bold text-sea-ink">
+            {features.map((f) => (
+              <GlassTile key={f.title} className="p-6 sm:p-7">
+                <IconBubble icon={f.icon} />
+                <h3 className="mt-5 text-xl font-bold text-sea-ink">
                   {f.title}
                 </h3>
                 <p className="mt-1.5 leading-relaxed text-sea-ink-soft">
                   {f.body}
                 </p>
-              </Card>
+              </GlassTile>
             ))}
           </div>
         </section>
@@ -273,11 +276,7 @@ function Home() {
               </ul>
             </div>
 
-            <Card
-              variant="panel"
-              className="rise-in gap-0 p-4 sm:p-5"
-              style={{ animationDelay: '150ms' }}
-            >
+            <Card variant="panel" glass className="gap-0 p-4 sm:p-6">
               <div className="flex items-center justify-between px-1">
                 <h3 className="text-lg font-bold text-sea-ink">
                   Check your money
@@ -288,7 +287,7 @@ function Home() {
                 {reconcileRows.map((r) => (
                   <li
                     key={r.account}
-                    className="flex items-center gap-3 rounded-2xl bg-(--chip-bg) px-4 py-3"
+                    className="flex items-center gap-3 rounded-2xl bg-(--well) px-4 py-3"
                   >
                     <span
                       className="size-2 shrink-0 rounded-full"
@@ -323,12 +322,12 @@ function Home() {
                 ))}
               </ul>
               <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-coral/10 px-4 py-3">
-                <p className="font-semibold text-coral-deep">
+                <p className="font-semibold text-sea-ink">
                   {gaps === 1
                     ? "One account doesn't match"
                     : `${gaps} accounts don't match`}
                 </p>
-                <Button asChild variant="ghost" className="group">
+                <Button asChild className="group">
                   <Link to="/app">
                     Fix it
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
@@ -339,21 +338,27 @@ function Home() {
           </div>
         </section>
 
-        <section id="open" className="py-16 text-center sm:py-24">
-          <BrandMark className="mx-auto size-13 rounded-2xl [&_svg]:size-7" />
-          <h2 className="font-display mx-auto mt-5 max-w-xl text-3xl font-bold tracking-tight text-sea-ink sm:text-5xl">
-            Ready when the money moves.
-          </h2>
-          <p className="mx-auto mt-3 max-w-md text-lg text-sea-ink-soft">
-            Put Misi on your phone's home screen and add your first spending
-            today.
-          </p>
-          <Button asChild size="lg" className="group mt-7 h-12 px-6">
-            <Link to="/app">
-              Open Misi
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </Button>
+        <section id="open" className="py-12 sm:py-16">
+          <GlassTile className="items-center rounded-[36px] px-6 py-12 text-center sm:py-16">
+            <BrandMark className="size-13 rounded-2xl [&_svg]:size-7" />
+            <h2 className="font-display mt-5 max-w-xl text-3xl font-bold tracking-tight text-sea-ink sm:text-5xl">
+              Ready when the money moves.
+            </h2>
+            <p className="mt-3 max-w-md text-lg text-sea-ink-soft">
+              Put Misi on your phone's home screen and add your first spending
+              today.
+            </p>
+            <Button
+              asChild
+              size="lg"
+              className="group mt-8 h-14 px-8 text-[1.05rem]"
+            >
+              <Link to="/app">
+                Open Misi
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </Button>
+          </GlassTile>
         </section>
       </main>
 

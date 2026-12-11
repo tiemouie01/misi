@@ -19,10 +19,10 @@
   --sea-ink: #173a40;
   --sea-ink-soft: #416166;
   --lagoon: #4fb8b2;
-  --lagoon-deep: #328f97;
+  --lagoon-deep: #20707a;
   --palm: #2f6a4a;
   --coral: #d96a4e;
-  --coral-deep: #c05a40;
+  --coral-deep: #a84a32;
   --sun: #c98f2d;
   --berry: #9a4a6e;
   --tide: #3a7ca8;
@@ -43,22 +43,35 @@
   --btn-a: #1f6e76;
   --btn-b: #1d5138;
   --btn-text: #ffffff;
-  --link-hover: #246f76;
+  --link-hover: #17565d;
   /* The signed-in app's background (the old hero card's teal) and the solid,
      framed cards that sit on it. */
   --ground-a: #1f6e76;
   --ground-b: #1d5138;
   --card-solid: #ffffff;
-  --card-frame: rgba(255, 255, 255, 0.18);
   --card-lift: 0 12px 32px rgba(6, 30, 28, 0.24);
+  --frost: rgba(255, 255, 255, 0.92);
+  --frost-line: rgba(255, 255, 255, 0.6);
+  /* Where a dialog's pinned actions cover what scrolls under them. */
+  --pane-solid: color-mix(in srgb, var(--card-solid) 94%, var(--lagoon));
+  /* Segmented controls: the track, the glass lens on it and its label. */
+  --track: rgba(23, 58, 64, 0.09);
+  --lens: #ffffff;
+  --lens-ink: var(--sea-ink);
+  /* Fields are wells pressed into the glass. */
+  --well: rgba(23, 58, 64, 0.05);
+  --well-line: rgba(23, 58, 64, 0.16);
+  --well-shade: rgba(6, 34, 30, 0.12);
   /* Dims the page behind dialogs and sheets, tinted like the ground. */
   --scrim: rgba(8, 38, 36, 0.5);
-  /* Water on the ground (water.tsx): waves along the bottom and the wave
-     divider. */
+  /* Water on the ground (water.tsx): waves along the bottom. */
   --wave-back: rgba(6, 34, 30, 0.1);
   --wave-front: rgba(6, 34, 30, 0.13);
   --wave-crest: rgba(255, 255, 255, 0.1);
-  --wave-line: rgba(255, 255, 255, 0.26);
+  /* Lit water on the ground, for liquid glass to bend (water.tsx). */
+  --lit-wave: rgba(120, 226, 214, 0.12);
+  --lit-crest: rgba(214, 255, 247, 0.16);
+  --lit-bubble: rgba(190, 255, 243, 0.34);
   /* Height of the phone bottom tab bar (app-shell.tsx), safe area included.
      The /app layout's bottom spacing offsets from it. */
   --app-bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
@@ -125,7 +138,7 @@
   --kicker: #b8efe5;
   --bg-base: #0a1418;
   --header-bg: rgba(10, 20, 24, 0.8);
-  --chip-bg: rgba(13, 28, 32, 0.9);
+  --chip-bg: rgba(141, 229, 219, 0.09);
   --chip-line: rgba(141, 229, 219, 0.24);
   --link-bg-hover: rgba(24, 44, 49, 0.8);
   --hero-a: rgba(96, 215, 207, 0.18);
@@ -137,13 +150,22 @@
   --ground-a: #10302f;
   --ground-b: #0b1f17;
   --card-solid: #132b2d;
-  --card-frame: rgba(255, 255, 255, 0.07);
   --card-lift: 0 14px 36px rgba(0, 0, 0, 0.38);
+  --frost: rgba(19, 43, 45, 0.9);
+  --frost-line: rgba(141, 229, 219, 0.2);
+  --track: rgba(141, 229, 219, 0.1);
+  --lens: #cdece6;
+  --lens-ink: #10302f;
+  --well: rgba(2, 14, 14, 0.34);
+  --well-line: rgba(141, 229, 219, 0.2);
+  --well-shade: rgba(0, 0, 0, 0.4);
   --scrim: rgba(2, 12, 11, 0.62);
   --wave-back: rgba(0, 0, 0, 0.16);
   --wave-front: rgba(0, 0, 0, 0.2);
   --wave-crest: rgba(141, 229, 219, 0.1);
-  --wave-line: rgba(141, 229, 219, 0.26);
+  --lit-wave: rgba(96, 215, 207, 0.1);
+  --lit-crest: rgba(141, 229, 219, 0.15);
+  --lit-bubble: rgba(120, 235, 220, 0.42);
 
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
@@ -301,15 +323,17 @@ body::after {
   mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
 }
 
-a {
-  color: var(--lagoon-deep);
-  text-decoration-color: rgba(50, 143, 151, 0.4);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
+@layer base {
+  a {
+    color: var(--lagoon-deep);
+    text-decoration-color: rgba(50, 143, 151, 0.4);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
 
-a:hover {
-  color: var(--link-hover);
+  a:hover {
+    color: var(--link-hover);
+  }
 }
 
 code {
@@ -375,6 +399,12 @@ body {
   --surface-btn-a: var(--btn-a);
   --surface-btn-b: var(--btn-b);
   --surface-btn-text: var(--btn-text);
+  --surface-track: var(--track);
+  --surface-lens: var(--lens);
+  --surface-lens-ink: var(--lens-ink);
+  --surface-well: var(--well);
+  --surface-well-line: var(--well-line);
+  --surface-inset-glint: var(--inset-glint);
 }
 
 .app-ground {
@@ -382,8 +412,13 @@ body {
   isolation: isolate;
   min-height: 100dvh;
   color: var(--sea-ink);
+  /* Spans the whole page, so tall pages and full-page captures stay teal. On
+     the element, not `::before`, so liquid glass can see it; the colour under
+     the gradient is what the glass takes for its own. */
+  background: linear-gradient(160deg, var(--ground-a), var(--ground-b))
+    var(--ground-a);
   --sea-ink: #ffffff;
-  --sea-ink-soft: rgba(255, 255, 255, 0.8);
+  --sea-ink-soft: rgba(255, 255, 255, 0.9);
   --lagoon-deep: #b8efe5;
   --line: rgba(255, 255, 255, 0.16);
   --chip-bg: rgba(255, 255, 255, 0.1);
@@ -392,9 +427,17 @@ body {
   --link-hover: #ffffff;
   --kicker: rgba(255, 255, 255, 0.8);
   --header-bg: rgba(29, 88, 84, 0.8);
-  --btn-a: var(--lagoon);
+  --btn-a: #62cbc4;
   --btn-b: var(--lagoon);
-  --btn-text: #0d3337;
+  --btn-text: #06282c;
+  --track: rgba(0, 0, 0, 0.2);
+  --lens: #ffffff;
+  --lens-ink: var(--ground-a);
+  --well: rgba(0, 0, 0, 0.16);
+  --well-line: rgba(255, 255, 255, 0.2);
+  --inset-glint: rgba(255, 255, 255, 0.12);
+  /* Glass reaches a little past the edge of a phone's screen. */
+  overflow-x: clip;
 }
 
 .dark .app-ground {
@@ -406,16 +449,9 @@ body {
   --chip-line: rgba(141, 229, 219, 0.2);
   --link-bg-hover: rgba(141, 229, 219, 0.14);
   --header-bg: rgba(14, 40, 40, 0.82);
+  --btn-a: var(--lagoon);
   --btn-text: #06231d;
-}
-
-/* Spans the whole page, so tall pages and full-page captures stay teal. */
-.app-ground::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(160deg, var(--ground-a), var(--ground-b));
+  --lens: #eaf6f3;
 }
 
 .app-ground :is([data-slot='card'], .island-shell, .app-surface) {
@@ -432,6 +468,12 @@ body {
   --btn-a: var(--surface-btn-a);
   --btn-b: var(--surface-btn-b);
   --btn-text: var(--surface-btn-text);
+  --track: var(--surface-track);
+  --lens: var(--surface-lens);
+  --lens-ink: var(--surface-lens-ink);
+  --well: var(--surface-well);
+  --well-line: var(--surface-well-line);
+  --inset-glint: var(--surface-inset-glint);
 }
 
 /* Overscroll past the ground shows its end colour, not the light body.
@@ -445,27 +487,38 @@ body:has(.app-ground)::after {
   content: none;
 }
 
-/* A ripple spreads from the Add button as it's pressed. */
-.water-press {
-  transition:
-    box-shadow 600ms ease-out,
-    background-color 180ms ease,
-    color 180ms ease,
-    transform 180ms ease;
-}
-
-.water-press:active {
-  box-shadow: 0 0 0 10px color-mix(in oklab, var(--lagoon) 30%, transparent);
-  transition: none;
-}
-
-/* Cards on the ground get a solid fill and a see-through frame. */
+/* Cards on the ground are thick frosted glass: no `backdrop-filter`, which
+   would blur on every scroll. */
 .app-ground .island-shell,
 .app-card {
-  border: 6px solid var(--card-frame);
-  background: var(--card-solid);
-  background-clip: padding-box;
-  box-shadow: var(--card-lift);
+  border: 1px solid var(--frost-line);
+  background: var(--frost);
+  box-shadow:
+    inset 0 1px 0 var(--inset-glint),
+    var(--card-lift);
+}
+
+/* A pane of real liquid glass (glass-pane.tsx) in the card's colour. The fill
+   lies unseen under the drawn glass: it is how glass inside the pane knows
+   what colour it sits on. */
+.glass-pane {
+  --glass-tint: var(--card-solid);
+}
+
+.glass-pane[data-glass-host][data-glass-ready] {
+  background-color: color-mix(
+    in srgb,
+    var(--card-solid) 15%,
+    transparent
+  ) !important;
+}
+
+.glass-well {
+  border-color: var(--well-line);
+  background-color: var(--well);
+  box-shadow:
+    inset 0 1.5px 3px var(--well-shade),
+    0 1px 0 var(--inset-glint);
 }
 
 button,
@@ -537,13 +590,27 @@ a {
   }
 }
 
+/* One plain colour: liquid glass takes it for its own (button.tsx). */
 .btn-primary {
-  background: linear-gradient(120deg, var(--btn-a), var(--btn-b));
+  background-color: var(--btn-a);
   color: var(--btn-text);
 }
 
 .btn-primary:hover {
+  background-color: color-mix(in oklab, var(--btn-a), white 10%);
   color: var(--btn-text);
+}
+
+/* Glass is a picture, so it would keep its own colours. */
+@media (forced-colors: active) {
+  [data-glass-host] canvas {
+    display: none;
+  }
+
+  html [data-glass-host][data-glass-ready] {
+    border-color: ButtonBorder !important;
+    background: Canvas !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -553,10 +620,6 @@ a {
 
   .rise-in {
     animation: none;
-  }
-
-  .water-press {
-    transition: none;
   }
 }
 

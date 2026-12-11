@@ -116,7 +116,7 @@ export function MoveMoneyDialog({
           <Input
             id="move-savings-amount"
             inputMode="decimal"
-            className="mt-2 tabular-nums"
+            className="mt-2 h-14 rounded-2xl px-4 text-2xl font-extrabold tracking-tight tabular-nums sm:text-2xl"
             placeholder="0"
             value={digits}
             onChange={(event) =>
@@ -266,10 +266,10 @@ export function AddAccountDialog({
                 <Button
                   key={preset.name}
                   type="button"
-                  variant={selected ? 'default' : 'outline'}
-                  size="sm"
+                  variant="chip"
+                  size="chip"
                   aria-pressed={selected}
-                  className="hover:translate-y-0 max-sm:h-10 max-sm:px-4 max-sm:text-sm"
+                  className="max-sm:px-4 max-sm:text-sm"
                   onClick={() =>
                     setDraft((current) => ({
                       ...current,

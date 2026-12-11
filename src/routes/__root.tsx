@@ -175,7 +175,11 @@ function RootComponent() {
     >
       <TooltipProvider>
         <Outlet />
-        <Toaster />
+        {/* `data-glass-skip`, here and on dialogs and the like: they float above
+            the page, so liquid glass must not show them as behind it. */}
+        <div data-glass-skip="" className="contents">
+          <Toaster />
+        </div>
       </TooltipProvider>
     </ConvexAuthProvider>
   )

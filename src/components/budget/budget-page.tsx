@@ -18,6 +18,8 @@ import {
 import { useState } from 'react'
 
 import { CurrencyToggle } from '#/components/app/currency-toggle'
+import { GlassTile } from '#/components/app/home-glass'
+import { GlassLayer } from '#/components/liquid-glass/glass-layer'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
@@ -49,8 +51,10 @@ import {
 import { incomeSourceStatus } from '../../../shared/income'
 import { OneOffIncomeDialog } from './one-off-income-dialog'
 import { SpendingSplit } from './spending-split'
+import { OVER_TEXT, TRAY, TUBE } from './tube'
 
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
+import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
 import type {
   BudgetCategoryPlan,
   BudgetCategoryStatus,
@@ -88,6 +92,13 @@ const GROUP_META: Record<BudgetGroup, { label: string; color: string }> = {
 /** Lagoon fill for Progress on cards and on the ground, like home. */
 const LAGOON_PROGRESS =
   '[&_[data-slot=progress-indicator]]:bg-none [&_[data-slot=progress-indicator]]:bg-lagoon'
+
+/** The cycle picker's glass: dark water, so its white text reads. */
+const PICKER_GLASS: GlassOptics = {
+  dark: { tintColor: '#0b3a3d', tint: 0.4 },
+  inner: 0.3,
+  shadow: 0.5,
+}
 
 const wholeNumberFormat = new Intl.NumberFormat('en-US')
 
@@ -346,6 +357,7 @@ function BudgetHero({
         aria-label="Money left of the spending limit"
         aria-valuetext={`${formatBudgetPercent(Math.max(0, 100 - spentPercent))} of the spending limit left`}
         className={cn(
+          TUBE,
           'bg-white/16 dark:bg-lagoon-deep/12',
           over && 'bg-coral/30 dark:bg-coral/30',
         )}
@@ -355,7 +367,7 @@ function BudgetHero({
           {money(totalSpent)} spent ({formatBudgetPercent(spentPercent)}) ·
           Limit: {money(spendingLimit)}
         </p>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink dark:bg-lagoon-deep/12">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--chip-bg) px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--chip-line)]">
           <CalendarDays className="size-3.5 text-lagoon" aria-hidden="true" />
           {dayLabel}
         </span>
@@ -378,23 +390,33 @@ function StatTile({
   className?: string
 }) {
   return (
-    <Card
-      variant="panel"
-      className={cn('min-w-0 gap-1.5 p-4 sm:gap-2 sm:p-5', className)}
+    <GlassTile
+      className={cn(
+        // Coral light enough for dark glass.
+        '[--warn:color-mix(in_oklab,var(--coral),white_50%)]',
+        'min-w-0 gap-1.5 p-4 sm:gap-2 sm:p-5',
+        className,
+      )}
     >
-      <h2 className="text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
+        {warn ? (
+          <CircleAlert
+            className="size-4 shrink-0 text-(--warn)"
+            aria-hidden="true"
+          />
+        ) : null}
         {label}
       </h2>
       <p
         className={cn(
           'text-2xl leading-tight font-extrabold wrap-anywhere tabular-nums sm:text-[2rem]',
-          warn && 'text-coral-deep',
+          warn && 'text-(--warn)',
         )}
       >
         {value}
       </p>
       <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">{detail}</p>
-    </Card>
+    </GlassTile>
   )
 }
 
@@ -454,14 +476,14 @@ function AllocationCard({
   ]
 
   return (
-    <Card variant="panel" className="min-w-0 gap-4 p-4 sm:p-5">
+    <Card variant="panel" glass className="min-w-0 gap-4 p-4 sm:p-5">
       <CardHeading
         title="Where your income goes"
         action={
           <p
             className={cn(
               'shrink-0 pt-1 text-sm font-bold tabular-nums',
-              unallocated < 0 ? 'text-coral-deep' : 'text-sea-ink-soft',
+              unallocated < 0 ? OVER_TEXT : 'text-sea-ink-soft',
             )}
           >
             {unallocated < 0
@@ -472,7 +494,7 @@ function AllocationCard({
       />
 
       <div
-        className="mx-1 flex h-3 overflow-hidden rounded-full bg-(--line)"
+        className={cn(TUBE, 'mx-1 flex h-4 gap-0.5 p-0.5')}
         role="img"
         aria-label={`Income allocation: ${segments
           .map((segment) => `${segment.label} ${money(segment.amount)}`)
@@ -487,7 +509,7 @@ function AllocationCard({
               return (
                 <span
                   key={segment.key}
-                  className="h-full min-w-1 transition-[width] duration-300"
+                  className="h-full min-w-1 rounded-full transition-[width] duration-300"
                   style={{ width: `${width}%`, backgroundColor: segment.color }}
                   title={`${segment.label}: ${money(segment.amount)}`}
                 />
@@ -532,14 +554,16 @@ function AllocationCard({
           {money(spendingLimit)} spending limit.
         </p>
       ) : null}
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="sm"
+        className="ml-1 self-start max-sm:h-10"
         onClick={onShowTrends}
-        className="inline-flex items-center gap-1.5 justify-self-start px-1 text-sm font-bold text-lagoon-deep hover:underline focus-visible:underline focus-visible:outline-none"
       >
         See how you’ve split it
-        <ArrowRight className="size-4" aria-hidden="true" />
-      </button>
+        <ArrowRight aria-hidden="true" />
+      </Button>
     </Card>
   )
 }
@@ -557,12 +581,12 @@ export function BudgetTrends({
   return (
     <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start">
       {spendChart ? (
-        <Card variant="panel" className="min-w-0 gap-4 p-4 sm:p-5">
+        <Card variant="panel" glass className="min-w-0 gap-4 p-4 sm:p-5">
           <CardHeading title="Spending this cycle" />
           {spendChart}
         </Card>
       ) : null}
-      <Card variant="panel" className="min-w-0 gap-4 p-4 sm:p-5">
+      <Card variant="panel" glass className="min-w-0 gap-4 p-4 sm:p-5">
         <CardHeading
           title={cycle.isClosed ? 'Where it went' : 'Where it’s going'}
         />
@@ -596,12 +620,12 @@ function CategoryIcon({
   return (
     <span
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-xl',
+        'grid size-9 shrink-0 place-items-center rounded-xl shadow-[inset_0_1px_0_var(--inset-glint)]',
         className,
       )}
       style={{
         color,
-        background: `color-mix(in oklab, ${color} 14%, transparent)`,
+        background: `linear-gradient(160deg, color-mix(in oklab, ${color} 10%, transparent), color-mix(in oklab, ${color} 24%, transparent))`,
       }}
       aria-hidden="true"
     >
@@ -622,7 +646,8 @@ function CategoryStatusBadge({ insight }: { insight: CategoryInsight }) {
       variant={statusBadgeVariant(insight.status)}
       className={cn(
         'shrink-0',
-        insight.status === 'watch' && 'border-sun/35 bg-sun/12 text-sun',
+        insight.status === 'watch' &&
+          'border-sun/35 bg-sun/12 text-[color-mix(in_oklab,var(--sun),var(--sea-ink)_45%)]',
       )}
       aria-label={`${insight.statusLabel}. ${insight.forecast}`}
     >
@@ -646,7 +671,7 @@ function CategorySpend({
   return (
     <>
       <span
-        className="mt-2 block h-2 overflow-hidden rounded-full bg-(--line)"
+        className={cn(TUBE, 'mt-2 block h-2.5 overflow-hidden')}
         role="progressbar"
         aria-label={`${category.name} spent`}
         aria-valuemin={0}
@@ -681,7 +706,7 @@ function CategorySpend({
         <span
           className={cn(
             'text-right font-bold',
-            insight.remaining < 0 ? 'text-coral-deep' : 'text-sea-ink',
+            insight.remaining < 0 ? OVER_TEXT : 'text-sea-ink',
           )}
         >
           {money(Math.abs(insight.remaining))}{' '}
@@ -792,7 +817,7 @@ function CategoryTransactionsDialog({
             </DialogDescription>
           </div>
         </DialogHeader>
-        <div className="rounded-2xl bg-lagoon-deep/6 px-4 py-3.5">
+        <div className={cn(TRAY, 'px-4 py-3.5')}>
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-semibold text-sea-ink">
               Spent this cycle
@@ -830,7 +855,11 @@ function CategoryPlanCard({
         description={`${money(cycle.spendingLimit)} to spend on your plan`}
       />
       {grouped.map(({ group, categories }) => (
-        <section key={group} aria-labelledby={`budget-group-${group}`}>
+        <section
+          key={group}
+          aria-labelledby={`budget-group-${group}`}
+          className={cn(TRAY, '-mx-1.5 px-2 pt-3 pb-1 sm:mx-0 sm:px-3')}
+        >
           <div className="flex items-center justify-between gap-3 px-1">
             <h3
               id={`budget-group-${group}`}
@@ -869,7 +898,7 @@ function CategoryPlanCard({
               ))}
             </ul>
           ) : (
-            <p className="mt-2 rounded-2xl bg-lagoon-deep/6 px-4 py-4 text-sm text-sea-ink-soft">
+            <p className="px-1 py-3 text-sm text-sea-ink-soft">
               No {GROUP_META[group].label.toLowerCase()} planned yet.
             </p>
           )}
@@ -941,7 +970,7 @@ function IncomeSourcesCard({
         </div>
       ) : null}
       {investment > 0 ? (
-        <div className="rounded-2xl bg-lagoon-deep/6 px-3.5 py-3 text-sm">
+        <div className={cn(TRAY, 'rounded-2xl px-3.5 py-3 text-sm')}>
           <div className="flex items-center justify-between gap-3">
             <span className="font-semibold text-sea-ink">
               Investment returns
@@ -964,7 +993,7 @@ function IncomeSourcesCard({
         type="button"
         variant="secondary"
         size="sm"
-        className="self-start max-sm:h-10"
+        className="ml-1 self-start max-sm:h-10"
         onClick={onAddOneOff}
       >
         <Plus aria-hidden="true" />
@@ -973,7 +1002,11 @@ function IncomeSourcesCard({
     ) : null
 
   return (
-    <Card variant="panel" className="min-w-0 gap-4 p-4 sm:p-5">
+    <Card
+      variant="panel"
+      glass={sources.length <= 3 /* Glass must stay short. */}
+      className="min-w-0 gap-4 p-4 sm:p-5"
+    >
       <CardHeading
         title="Money coming in"
         description="Each payday you expect, and what has arrived."
@@ -981,9 +1014,9 @@ function IncomeSourcesCard({
           onManage ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               size="sm"
-              className="-mr-1 h-9 shrink-0 px-2.5 text-lagoon-deep"
+              className="shrink-0 max-sm:h-10"
               onClick={onManage}
             >
               Manage
@@ -993,7 +1026,7 @@ function IncomeSourcesCard({
       />
       {sources.length > 0 ? (
         <>
-          <div className="rounded-2xl bg-lagoon-deep/6 p-4">
+          <div className={cn(TRAY, 'p-4')}>
             <div className="flex items-center justify-between gap-3 text-sm text-sea-ink-soft tabular-nums">
               <span>
                 <span className="font-bold text-sea-ink">
@@ -1007,7 +1040,7 @@ function IncomeSourcesCard({
               value={actualPercent}
               aria-label="Income arrived against plan"
               aria-valuetext={`${formatBudgetPercent(actualPercent)} of expected income arrived`}
-              className={cn('mt-2.5 h-2', LAGOON_PROGRESS)}
+              className={cn('mt-2.5 h-3', TUBE, LAGOON_PROGRESS)}
             />
           </div>
           <ul className="-mt-1 divide-y divide-(--line)">
@@ -1041,7 +1074,7 @@ function IncomeSourcesCard({
                   className="flex items-start gap-3 px-1 py-3"
                 >
                   <span
-                    className="grid size-9 shrink-0 place-items-center rounded-xl bg-palm/12 text-palm"
+                    className="grid size-9 shrink-0 place-items-center rounded-xl bg-palm/12 text-palm shadow-[inset_0_1px_0_var(--inset-glint)]"
                     aria-hidden="true"
                   >
                     <Icon className="size-[1.125rem]" />
@@ -1109,7 +1142,7 @@ function IncomeSourcesCard({
                       value={sourceProgress}
                       aria-label={`${source.name} arrived against plan`}
                       aria-valuetext={`${money(sourceActual)} of ${money(sourcePlan)} arrived`}
-                      className={cn('mt-2 h-1.5', LAGOON_PROGRESS)}
+                      className={cn('mt-2 h-2', TUBE, LAGOON_PROGRESS)}
                     />
                     {source.note ? (
                       <p className="mt-1.5 text-[0.8rem] text-sea-ink-soft">
@@ -1127,7 +1160,7 @@ function IncomeSourcesCard({
       ) : (
         <>
           {unassignedNotice}
-          <p className="rounded-2xl bg-lagoon-deep/6 px-4 py-5 text-sm text-sea-ink-soft">
+          <p className={cn(TRAY, 'px-4 py-5 text-sm text-sea-ink-soft')}>
             No income sources have been added to this cycle yet.
           </p>
           {addOneOffButton}
@@ -1206,7 +1239,7 @@ function HistoryCard({
                   <td
                     className={cn(
                       'rounded-r-2xl px-3 py-3 text-right font-bold tabular-nums',
-                      row.surplus < 0 ? 'text-coral-deep' : 'text-palm',
+                      row.surplus < 0 ? OVER_TEXT : 'text-palm',
                     )}
                   >
                     <span className="inline-flex items-center justify-end gap-1">
@@ -1227,7 +1260,12 @@ function HistoryCard({
           </table>
         </div>
       ) : (
-        <p className="rounded-2xl bg-lagoon-deep/6 px-4 py-8 text-center text-sm text-sea-ink-soft">
+        <p
+          className={cn(
+            TRAY,
+            'px-4 py-8 text-center text-sm text-sea-ink-soft',
+          )}
+        >
           Finish a payday cycle to start building your history.
         </p>
       )}
@@ -1319,16 +1357,21 @@ function BudgetEditDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent sheet className="max-h-[min(90vh,760px)]">
-        <DialogHeader>
+      <DialogContent
+        sheet
+        className="max-h-[min(90vh,760px)]"
+        // Keeps the pinned header under the close button.
+        bodyClassName="isolate scroll-py-24"
+      >
+        <DialogHeader className="sticky -top-(--dialog-p) z-10 -mx-(--dialog-p) -mt-(--dialog-p) border-b border-(--line) bg-(--pane-solid) pt-4 pr-16 pb-3 pl-(--dialog-p)">
           <p className="field-label">Edit plan · {cycle.label}</p>
           <DialogTitle>Make this cycle work for you</DialogTitle>
-          <DialogDescription>
-            Set the spending limit and category plans. Savings is derived from
-            each income source&apos;s rate. New cycles start from last
-            cycle&apos;s actual spend so you can adjust from real numbers.
-          </DialogDescription>
         </DialogHeader>
+        <DialogDescription>
+          Set the spending limit and category plans. Savings is derived from
+          each income source&apos;s rate. New cycles start from last
+          cycle&apos;s actual spend so you can adjust from real numbers.
+        </DialogDescription>
         <form className="space-y-6" onSubmit={handleSubmit}>
           <section className="space-y-3" aria-labelledby="budget-plan-totals">
             <div>
@@ -1360,7 +1403,7 @@ function BudgetEditDialog({
                   onChange={handleAmountChange('spendingLimit')}
                 />
                 {hasPreviousCycle(cycle) ? (
-                  <span className="text-[0.68rem] text-sea-ink-soft">
+                  <span className="text-xs text-sea-ink-soft">
                     Last cycle spent{' '}
                     {formatBudgetMoney(
                       positiveAmount(cycle.previousActualSpending),
@@ -1369,7 +1412,7 @@ function BudgetEditDialog({
                   </span>
                 ) : null}
               </Label>
-              <div className="rounded-xl border border-(--line) bg-(--chip-bg) px-3 py-2.5">
+              <div className={cn(TRAY, 'rounded-2xl px-3.5 py-3')}>
                 <p className="text-xs font-bold text-sea-ink-soft">
                   Derived savings target
                 </p>
@@ -1379,7 +1422,7 @@ function BudgetEditDialog({
                     currency,
                   )}
                 </p>
-                <p className="mt-0.5 text-[0.68rem] text-sea-ink-soft">
+                <p className="mt-0.5 text-xs text-sea-ink-soft">
                   Sum of expected income × each source rate
                 </p>
               </div>
@@ -1416,13 +1459,13 @@ function BudgetEditDialog({
                 </Button>
               ) : null}
             </div>
-            <div className="space-y-2.5">
+            <div className={cn(TRAY, 'divide-y divide-(--line) px-4')}>
               {cycle.categories.length > 0 ? (
                 cycle.categories.map((category) => (
                   <Label
                     key={category.id}
                     htmlFor={`budget-category-${category.id}`}
-                    className="flex items-center gap-3 rounded-2xl border border-(--line) bg-(--chip-bg) px-3.5 py-3 font-normal normal-case tracking-normal select-text"
+                    className="flex items-center gap-3 py-3 font-normal normal-case tracking-normal select-text"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-sea-ink">
@@ -1454,7 +1497,7 @@ function BudgetEditDialog({
                   </Label>
                 ))
               ) : (
-                <p className="rounded-2xl border border-dashed border-(--line) px-4 py-4 text-sm text-sea-ink-soft">
+                <p className="py-4 text-sm text-sea-ink-soft">
                   Add categories to shape this cycle.
                 </p>
               )}
@@ -1490,13 +1533,10 @@ function BudgetEditDialog({
                 </Button>
               ) : null}
             </div>
-            <div className="space-y-2.5">
+            <div className={cn(TRAY, 'divide-y divide-(--line) px-4')}>
               {(cycle.incomeSources ?? []).length > 0 ? (
                 (cycle.incomeSources ?? []).map((source) => (
-                  <div
-                    key={source.id}
-                    className="flex items-center gap-3 rounded-2xl border border-(--line) bg-(--chip-bg) px-3.5 py-3"
-                  >
+                  <div key={source.id} className="flex items-center gap-3 py-3">
                     <span
                       className="grid size-8 shrink-0 place-items-center rounded-xl bg-palm/10 text-palm"
                       aria-hidden="true"
@@ -1523,7 +1563,7 @@ function BudgetEditDialog({
                   </div>
                 ))
               ) : (
-                <p className="rounded-2xl border border-dashed border-(--line) px-4 py-4 text-sm text-sea-ink-soft">
+                <p className="py-4 text-sm text-sea-ink-soft">
                   Add an income source to plan paydays independently.
                 </p>
               )}
@@ -1539,6 +1579,7 @@ function BudgetEditDialog({
             </p>
           )}
 
+          {/* Clipped, or the save button's glass adds scroll past the footer. */}
           <DialogFooter sticky className="flex-row justify-end gap-3">
             <Button
               type="button"
@@ -1576,6 +1617,7 @@ function EmptyBudgetState() {
       </header>
       <Card
         variant="panel"
+        glass
         className="mt-5 max-w-xl items-center gap-4 p-8 text-center sm:mt-6 sm:p-10"
       >
         <span
@@ -1688,13 +1730,16 @@ export function BudgetPage({
           <CurrencyToggle />
           <Select value={selectedCycle.id} onValueChange={onCycleChange}>
             <SelectTrigger
-              className="min-w-0 flex-1 sm:w-[190px] sm:flex-none"
+              data-glass-host=""
+              className="min-w-0 flex-1 rounded-full font-semibold max-sm:gap-1.5 sm:px-4 *:data-[slot=select-value]:flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid sm:w-[190px] sm:flex-none"
               aria-label="Choose budget cycle"
             >
+              {/* The glass must be the trigger's first child. */}
+              <GlassLayer blur={2} optics={PICKER_GLASS} />
               <CalendarDays className="size-4" aria-hidden="true" />
               <SelectValue placeholder="Choose cycle" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent position="popper">
               {cycles.map((cycle) => (
                 <SelectItem key={cycle.id} value={cycle.id}>
                   {cycle.label}
@@ -1722,7 +1767,7 @@ export function BudgetPage({
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:mt-6 sm:gap-4 lg:grid-cols-3">
         <StatTile
           label="Income expected"
           value={money(expectedIncome)}
@@ -1746,7 +1791,7 @@ export function BudgetPage({
           }
         />
         <StatTile
-          className="col-span-2 lg:col-span-1"
+          className="min-[360px]:col-span-2 lg:col-span-1"
           label={unallocated < 0 ? 'Planned too much' : 'Not planned yet'}
           value={money(Math.abs(unallocated))}
           warn={unallocated < 0}

@@ -7,10 +7,12 @@ import {
 import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
+import { GlassBar, PILL_GLASS } from '#/components/marketing/glass-bar'
 import { BrandMark } from '#/components/misi-mark'
 import { ThemeToggle } from '#/components/theme-toggle'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
+import { GlassButton } from '#/components/ui/glass-button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { authClient } from '#/lib/auth-client'
@@ -132,7 +134,7 @@ function LoginPage() {
   return (
     <div className="app-ground flex flex-col">
       <WaterWaves />
-      <header className="page-wrap flex items-center justify-between py-4 sm:py-5">
+      <GlassBar>
         <Link
           to="/"
           aria-label="Misi home"
@@ -144,9 +146,9 @@ function LoginPage() {
           </span>
         </Link>
         <ThemeToggle compact />
-      </header>
+      </GlassBar>
 
-      <main className="page-wrap flex flex-1 flex-col items-center justify-center pt-4 pb-16 sm:pb-24">
+      <main className="page-wrap flex flex-1 flex-col items-center justify-center pt-8 pb-16 sm:pb-24">
         <div className="w-full max-w-md">
           <div className="text-center">
             <h1 className="font-display text-[2rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
@@ -159,7 +161,11 @@ function LoginPage() {
             </p>
           </div>
 
-          <Card variant="panel" className="mt-6 gap-0 p-6 sm:mt-8 sm:p-8">
+          <Card
+            variant="panel"
+            glass
+            className="mt-6 gap-0 rounded-[32px] p-6 sm:mt-8 sm:p-8"
+          >
             {googleAuthEnabled && (
               <div className="mb-5 space-y-5">
                 <Button
@@ -263,16 +269,17 @@ function LoginPage() {
             </form>
           </Card>
 
-          <p className="mt-6 text-center text-base text-sea-ink-soft">
+          <p className="mt-7 text-center text-base text-sea-ink-soft">
             {isSignIn ? 'New to Misi? ' : 'Have an account? '}
-            <Button
+            <GlassButton
+              tint={0.25}
+              optics={PILL_GLASS}
               type="button"
-              variant="link"
-              className="h-auto align-baseline text-base font-bold text-sea-ink underline hover:text-sea-ink"
+              className="ml-2 border border-(--chip-line) bg-(--chip-bg) text-base text-sea-ink"
               onClick={toggleMode}
             >
               {isSignIn ? 'Make an account' : 'Sign in'}
-            </Button>
+            </GlassButton>
           </p>
         </div>
       </main>

@@ -100,10 +100,7 @@ function Calendar({
           defaultClassNames.week_number,
         ),
         day: cn(
-          'group/day relative aspect-square h-full w-full p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-md',
-          props.showWeekNumber
-            ? '[&:nth-child(2)[data-selected=true]_button]:rounded-l-md'
-            : '[&:first-child[data-selected=true]_button]:rounded-l-md',
+          'group/day relative aspect-square h-full w-full p-0 text-center select-none',
           defaultClassNames.day,
         ),
         range_start: cn(
@@ -116,7 +113,7 @@ function Calendar({
           defaultClassNames.range_end,
         ),
         today: cn(
-          'rounded-md bg-lagoon-deep/10 text-sea-ink data-[selected=true]:rounded-none',
+          'rounded-full bg-lagoon-deep/12 font-bold text-sea-ink data-[selected=true]:bg-transparent',
           defaultClassNames.today,
         ),
         outside: cn(
@@ -217,12 +214,12 @@ function CalendarDayButton({
       data-range-end={modifiers.range_end}
       data-range-middle={modifiers.range_middle}
       className={cn(
-        'flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal text-sea-ink',
+        'flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal text-sea-ink group-data-[outside=true]/day:text-sea-ink-soft/75',
         'hover:bg-(--chip-bg) hover:text-sea-ink',
-        'group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50',
-        'data-[selected-single=true]:bg-lagoon! data-[selected-single=true]:text-[var(--btn-text)]! data-[selected-single=true]:hover:bg-lagoon-deep! data-[selected-single=true]:hover:text-[var(--btn-text)]!',
-        'data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md data-[range-start=true]:bg-lagoon! data-[range-start=true]:text-[var(--btn-text)]! data-[range-start=true]:hover:bg-lagoon-deep! data-[range-start=true]:hover:text-[var(--btn-text)]!',
-        'data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-end=true]:bg-lagoon! data-[range-end=true]:text-[var(--btn-text)]! data-[range-end=true]:hover:bg-lagoon-deep! data-[range-end=true]:hover:text-[var(--btn-text)]!',
+        'group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 focus-visible:outline-lagoon-deep',
+        'data-[selected-single=true]:bg-(--btn-a)! data-[selected-single=true]:shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),inset_0_-2px_4px_rgba(6,34,30,0.3),0_2px_5px_rgba(6,34,30,0.2)]! data-[selected-single=true]:text-[var(--btn-text)]! data-[selected-single=true]:hover:bg-[color-mix(in_oklab,var(--btn-a),white_10%)]! data-[selected-single=true]:hover:text-[var(--btn-text)]!',
+        'data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md data-[range-start=true]:bg-(--btn-a)! data-[range-start=true]:shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),inset_0_-2px_4px_rgba(6,34,30,0.3),0_2px_5px_rgba(6,34,30,0.2)]! data-[range-start=true]:text-[var(--btn-text)]! data-[range-start=true]:hover:bg-[color-mix(in_oklab,var(--btn-a),white_10%)]! data-[range-start=true]:hover:text-[var(--btn-text)]!',
+        'data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-end=true]:bg-(--btn-a)! data-[range-end=true]:shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),inset_0_-2px_4px_rgba(6,34,30,0.3),0_2px_5px_rgba(6,34,30,0.2)]! data-[range-end=true]:text-[var(--btn-text)]! data-[range-end=true]:hover:bg-[color-mix(in_oklab,var(--btn-a),white_10%)]! data-[range-end=true]:hover:text-[var(--btn-text)]!',
         'data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-lagoon-deep/10! data-[range-middle=true]:text-sea-ink! data-[range-middle=true]:hover:bg-lagoon-deep/10! data-[range-middle=true]:hover:text-sea-ink!',
         '[&>span]:text-xs [&>span]:opacity-70',
         defaultClassNames.day,

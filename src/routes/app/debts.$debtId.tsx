@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
   ReceiptText,
+  Trash2,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -36,6 +37,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#/components/ui/alert-dialog'
+import { Bead, PebbleRow } from '#/components/debts/glass-list'
+import { GlassLayer } from '#/components/liquid-glass/glass-layer'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
 import {
@@ -71,13 +74,20 @@ import { mapDebt } from '#/lib/debts'
 import { formatAmountInput, parseAmount } from '#/lib/onboarding-data'
 import { errorMessage } from '#/lib/error-message'
 import { useQuickAddSheet } from '#/lib/use-quick-add-sheet'
-import { cn } from '#/lib/utils'
 
 import type { Id } from '../../../convex/_generated/dataModel'
 import type { Account, Txn } from '#/lib/app-data'
 import type { Category } from '#/lib/categories'
+import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
 
 const bootstrapQuery = convexQuery(api.misi.bootstrap, {})
+
+/** Deep-water glass for the small pill back to the list. */
+const BACK_GLASS: GlassOptics = {
+  dark: { tintColor: '#0b3a3d' },
+  inner: 0.3,
+  shadow: 0.5,
+}
 
 const transactionDayFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -131,12 +141,12 @@ function ManageAction({
         type="button"
         variant="ghost"
         disabled={disabled}
-        className="h-auto w-full justify-start gap-3 rounded-2xl px-2 py-2.5 text-left font-normal whitespace-normal hover:bg-(--chip-bg)"
+        className="h-auto w-full justify-start gap-3 rounded-2xl px-2 py-2.5 text-left font-normal whitespace-normal hover:bg-(--link-bg-hover)"
         onClick={onClick}
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-lagoon-deep/10 text-lagoon-deep">
+        <Bead color="var(--lagoon)">
           <Icon className="size-[1.125rem]" />
-        </span>
+        </Bead>
         <span className="min-w-0 flex-1">
           <span className="block font-bold text-sea-ink">{label}</span>
           <span className="block text-[0.8rem] text-sea-ink-soft">{hint}</span>
@@ -355,92 +365,96 @@ function DebtDetailPage() {
   return (
     <AppProviders>
       <main className="page-wrap py-6 sm:py-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
+        <header className="flex flex-col items-start gap-3">
+          <Button asChild variant="ghost" size="sm" className="h-10 sm:h-8">
             <Link
               to="/app/debts"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-sea-ink-soft! no-underline hover:text-sea-ink!"
+              data-glass-host=""
+              className="border border-(--chip-line) bg-(--chip-bg) text-sea-ink!"
             >
-              <ChevronLeft className="size-4" />
+              <GlassLayer tint={0.25} optics={BACK_GLASS} />
+              <ChevronLeft className="-ml-1 size-4" />
               All debts
             </Link>
-            <h1 className="font-display mt-1 text-[1.75rem] font-bold tracking-tight break-words text-sea-ink sm:text-4xl">
-              {debt.name}
-            </h1>
-          </div>
-          {!debt.archived && (
-            <Button
-              type="button"
-              size="lg"
-              onClick={() =>
-                openSheet({
-                  mode: 'claim',
-                  debtId: debt.id,
-                  claimAction: youOwe ? 'repay' : 'collect',
-                })
-              }
-            >
-              <Plus className="size-5" strokeWidth={2.6} />
-              Add a payment
-            </Button>
-          )}
+          </Button>
+          <h1 className="font-display max-w-full text-[1.75rem] font-bold tracking-tight break-words text-sea-ink sm:text-4xl">
+            {debt.name}
+          </h1>
         </header>
 
-        {/* The amount left sits straight on the teal ground so it reads
+        {/* Hero, then history, in the wide left column from `xl`; the manage
+            card runs beside them on the right. Below `xl` it comes last. */}
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_1fr] xl:items-start">
+          {/* The amount left sits straight on the teal ground so it reads
             first, like the home page's main number. */}
-        <section className="mt-5 flex max-w-2xl flex-col gap-3 py-1 sm:mt-6">
-          <h2 className="text-[0.95rem] font-semibold text-sea-ink-soft">
-            {youOwe ? 'You still owe' : 'Still owed to you'}
-          </h2>
-          <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
-            {money(debt.remaining)}
-          </p>
-          {debt.openingBalance > 0 && (
-            <Progress
-              value={paidSoFar}
-              max={debt.openingBalance}
-              aria-label={
-                youOwe ? 'Share paid back so far' : 'Share paid to you so far'
-              }
-              className="h-2.5 bg-white/16 dark:bg-lagoon-deep/12 [&_[data-slot=progress-indicator]]:bg-none [&_[data-slot=progress-indicator]]:bg-lagoon"
-            />
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="text-sm text-sea-ink-soft tabular-nums">
-              {debt.openingBalance > 0
-                ? `${money(paidSoFar)} ${youOwe ? 'paid back' : 'paid to you'} · `
-                : ''}
-              Started at {money(debt.openingBalance)}
+          <section className="flex max-w-2xl flex-col gap-3 py-1">
+            <h2 className="text-[0.95rem] font-semibold text-sea-ink-soft">
+              {youOwe ? 'You still owe' : 'Still owed to you'}
+            </h2>
+            <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
+              {money(debt.remaining)}
             </p>
-            {debt.archived ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink dark:bg-lagoon-deep/12">
-                <Archive className="size-3.5" strokeWidth={2.4} />
-                Archived
-              </span>
-            ) : (
-              debt.remaining === 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-lagoon/22 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink">
-                  <CircleCheck
-                    className="size-3.5 text-lagoon"
-                    strokeWidth={2.4}
-                  />
-                  Paid off
-                </span>
-              )
+            {debt.openingBalance > 0 && (
+              <Progress
+                variant="water"
+                value={paidSoFar}
+                max={debt.openingBalance}
+                aria-label={
+                  youOwe ? 'Share paid back so far' : 'Share paid to you so far'
+                }
+                className="bg-white/16 dark:bg-lagoon-deep/12"
+              />
             )}
-          </div>
-        </section>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="text-sm text-sea-ink-soft tabular-nums">
+                {debt.openingBalance > 0
+                  ? `${money(paidSoFar)} ${youOwe ? 'paid back' : 'paid to you'} · `
+                  : ''}
+                Started at {money(debt.openingBalance)}
+              </p>
+              {debt.archived ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-(--chip-line) bg-(--chip-bg) px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--inset-glint)]">
+                  <Archive className="size-3.5" strokeWidth={2.4} />
+                  Archived
+                </span>
+              ) : (
+                debt.remaining === 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-lagoon/40 bg-lagoon/22 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--inset-glint)]">
+                    <CircleCheck
+                      className="size-3.5 text-lagoon"
+                      strokeWidth={2.4}
+                    />
+                    Paid off
+                  </span>
+                )
+              )}
+            </div>
+            {!debt.archived && (
+              <Button
+                type="button"
+                size="lg"
+                className="mt-2 w-full sm:w-fit"
+                onClick={() =>
+                  openSheet({
+                    mode: 'claim',
+                    debtId: debt.id,
+                    claimAction: youOwe ? 'repay' : 'collect',
+                  })
+                }
+              >
+                <Plus className="size-5" strokeWidth={2.6} />
+                Add a payment
+              </Button>
+            )}
+          </section>
 
-        {/* History takes the wide left column from `xl`; the manage card sits
-            on the right. Below `xl` history comes first. */}
-        <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start">
-          <Card variant="panel" className="gap-0 p-4 sm:p-6">
-            <h2 className="px-2 text-lg font-bold text-sea-ink">History</h2>
+          <Card variant="panel" className="gap-0 p-4 sm:p-5">
+            <h2 className="px-1 text-lg font-bold text-sea-ink">History</h2>
             {transactions.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-                <span className="grid size-12 place-items-center rounded-2xl bg-lagoon-deep/10 text-lagoon-deep">
+                <Bead color="var(--lagoon)" className="size-14">
                   <ReceiptText className="size-6" />
-                </span>
+                </Bead>
                 <p className="font-bold text-sea-ink">Nothing recorded yet</p>
                 <p className="max-w-xs text-sm text-sea-ink-soft">
                   It started at {money(debt.openingBalance)}. Payments you add
@@ -448,7 +462,7 @@ function DebtDetailPage() {
                 </p>
               </div>
             ) : (
-              <ul className="mt-2 space-y-0.5">
+              <ul className="mt-3 space-y-2">
                 {transactions.map((transaction) => {
                   const account = transaction.accountId
                     ? accounts.find((item) => item.id === transaction.accountId)
@@ -469,16 +483,9 @@ function DebtDetailPage() {
                   const Icon = delta < 0 ? ArrowDownRight : ArrowUpRight
                   const content = (
                     <>
-                      <span
-                        className={cn(
-                          'grid size-10 shrink-0 place-items-center rounded-xl',
-                          delta < 0
-                            ? 'bg-palm/12 text-palm'
-                            : 'bg-coral/12 text-coral-deep',
-                        )}
-                      >
+                      <Bead color={delta < 0 ? 'var(--palm)' : 'var(--coral)'}>
                         <Icon className="size-[1.125rem]" />
-                      </span>
+                      </Bead>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[0.95rem] font-bold text-sea-ink">
                           {title}
@@ -499,16 +506,13 @@ function DebtDetailPage() {
                     </>
                   )
                   return (
-                    <li
-                      key={transaction.id}
-                      className="flex items-center gap-1"
-                    >
+                    <PebbleRow key={transaction.id}>
                       {canMutateTransaction(transaction) ? (
                         <Button
                           type="button"
                           variant="ghost"
                           title="Change"
-                          className="h-auto min-w-0 flex-1 justify-start gap-3 rounded-2xl px-2 py-2.5 text-left font-normal whitespace-normal hover:bg-(--chip-bg)"
+                          className="h-auto min-w-0 flex-1 justify-start gap-3 rounded-[inherit] p-3 text-left font-normal whitespace-normal hover:bg-transparent"
                           onClick={() =>
                             openSheet({
                               transactionId: transaction.id,
@@ -527,7 +531,7 @@ function DebtDetailPage() {
                           {content}
                         </Button>
                       ) : (
-                        <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-3 p-3">
                           {content}
                         </div>
                       )}
@@ -536,13 +540,14 @@ function DebtDetailPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-10"
+                          className="mr-2 h-10"
                           onClick={() => setPendingDelete(transaction)}
                         >
-                          Delete
+                          <Trash2 aria-hidden="true" className="sm:hidden" />
+                          <span className="max-sm:sr-only">Delete</span>
                         </Button>
                       )}
-                    </li>
+                    </PebbleRow>
                   )
                 })}
               </ul>
@@ -551,7 +556,8 @@ function DebtDetailPage() {
 
           <Card
             variant="panel"
-            className="gap-0 p-4 sm:p-5 xl:col-start-2 xl:row-start-1"
+            glass
+            className="gap-0 p-4 sm:p-5 xl:col-start-2 xl:row-span-2 xl:row-start-1"
           >
             <h2 className="px-1 text-lg font-bold text-sea-ink">
               Manage this debt

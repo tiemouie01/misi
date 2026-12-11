@@ -109,9 +109,9 @@ function ExpectedWindowPicker({
         <Button
           id={id}
           type="button"
-          variant="outline"
+          variant="ghost"
           className={cn(
-            'h-10 w-full justify-start rounded-xl px-3 text-left text-sm font-normal shadow-sm',
+            'glass-well h-10 w-full justify-start rounded-xl border px-3 text-left text-sm font-normal text-sea-ink',
             !value && 'text-sea-ink-soft/70',
           )}
           aria-label="Days this money comes"
@@ -145,14 +145,13 @@ function ExpectedWindowPicker({
               <Button
                 key={day}
                 type="button"
-                variant="ghost"
+                variant={isEdge ? 'default' : 'ghost'}
                 aria-label={ordinal(day)}
                 aria-pressed={inWindow}
                 className={cn(
-                  'h-10 w-full rounded-lg p-0 text-sm font-semibold text-sea-ink tabular-nums sm:h-9',
-                  inWindow && 'bg-lagoon/15 hover:bg-lagoon/25',
-                  isEdge &&
-                    'bg-lagoon text-(--btn-text) hover:bg-lagoon-deep hover:text-(--btn-text)',
+                  'h-10 w-full p-0 font-semibold tabular-nums sm:h-9',
+                  !isEdge && 'text-sea-ink',
+                  inWindow && !isEdge && 'bg-lagoon/20 hover:bg-lagoon/30',
                 )}
                 onClick={() => pickDay(day)}
               >
@@ -190,7 +189,7 @@ function ExpectedWindowPicker({
             <Button
               type="button"
               size="sm"
-              className="hover:translate-y-0 max-sm:h-10"
+              className="max-sm:h-10"
               onClick={() => {
                 setOpen(false)
                 setPendingStart(null)
@@ -233,7 +232,7 @@ function SavingsRateStepper({
   }
 
   return (
-    <div className="flex h-10 items-stretch overflow-hidden rounded-xl border border-(--chip-line) bg-(--chip-bg) shadow-sm focus-within:border-lagoon-deep focus-within:ring-2 focus-within:ring-lagoon/25">
+    <div className="flex h-10 items-stretch glass-well overflow-hidden rounded-xl border outline-lagoon has-[input:focus-visible]:outline-2">
       <Button
         type="button"
         variant="ghost"
@@ -253,7 +252,7 @@ function SavingsRateStepper({
         aria-label="Savings rate percent"
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
-        className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 text-center shadow-none focus-visible:border-transparent focus-visible:ring-0"
+        className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent! px-1 text-center shadow-none! focus-visible:border-transparent focus-visible:ring-0"
         onChange={(event) => {
           const next = event.target.value.replace(/[^\d]/g, '')
           if (next === '') {
@@ -457,7 +456,7 @@ export function AccountsStep({ draft, setDraft }: StepProps) {
               type="button"
               variant={selected ? 'default' : 'outline'}
               aria-pressed={selected}
-              className="h-11 px-4 hover:translate-y-0"
+              className="h-11 px-4"
               onClick={() => togglePreset(preset)}
             >
               {preset.name}
@@ -556,7 +555,7 @@ export function IncomeStep({ draft, setDraft, error }: StepProps) {
       {draft.incomeSources.map((source) => (
         <div
           key={source.key}
-          className="space-y-2 rounded-2xl border border-(--line) p-3"
+          className="space-y-3 rounded-[22px] border border-(--line) p-3.5"
         >
           <div className="flex items-start gap-2">
             <Input
@@ -651,7 +650,7 @@ export function IncomeStep({ draft, setDraft, error }: StepProps) {
             type="button"
             variant="secondary"
             aria-pressed={source.isAnchor}
-            className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[0.8rem] font-normal whitespace-normal aria-pressed:border-lagoon-deep aria-pressed:bg-lagoon/10 aria-pressed:text-sea-ink"
+            className="h-auto w-full justify-between rounded-2xl px-4 py-2.5 text-left text-[0.8rem] font-normal whitespace-normal aria-pressed:bg-lagoon/30"
             onClick={() =>
               setDraft((current) => ({
                 ...current,

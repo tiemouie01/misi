@@ -1,62 +1,63 @@
-import { Link } from '@tanstack/react-router'
-import { ChevronRight, LayoutGrid, Tags, Wallet } from 'lucide-react'
+import { Link, linkOptions } from '@tanstack/react-router'
+import { ChevronRight, Tags, Wallet } from 'lucide-react'
+import { useId } from 'react'
 
-import { SettingsSection } from '#/components/settings/settings-section'
+import { GlassTile } from '#/components/app/home-glass'
+import { beadClassName } from '#/components/settings/settings-section'
+import { cn } from '#/lib/utils'
 
-const rowClassName =
-  'flex items-center gap-3 rounded-2xl px-2 py-3 no-underline outline-none hover:bg-(--chip-bg) focus-visible:ring-2 focus-visible:ring-lagoon/40'
+const PAGES = [
+  {
+    link: linkOptions({ to: '/app/categories' }),
+    icon: Tags,
+    label: 'Categories',
+    hint: 'Add, edit and archive spending categories',
+  },
+  {
+    // Income sources is a task overlay on the /app layout; open it here
+    // rather than via /app/income-sources, which redirects to Home.
+    link: linkOptions({
+      to: '/app/settings',
+      search: { task: 'income-sources' },
+    }),
+    icon: Wallet,
+    label: 'Income sources',
+    hint: 'Expected income each cycle and its savings split',
+  },
+]
 
-function RowContent({
-  icon: Icon,
-  label,
-  hint,
-}: {
-  icon: typeof Tags
-  label: string
-  hint: string
-}) {
-  return (
-    <>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lagoon-deep/12 text-lagoon-deep">
-        <Icon className="size-[1.125rem]" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-bold text-sea-ink">{label}</span>
-        <span className="block text-xs font-semibold text-sea-ink-soft">
-          {hint}
-        </span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-sea-ink-soft" />
-    </>
-  )
-}
-
+/** Links to the other settings pages, as tiles of dark-water glass. */
 export function ManageSection() {
+  const titleId = useId()
+
   return (
-    <SettingsSection title="Manage" icon={LayoutGrid}>
-      <div className="-mx-2 flex flex-col">
-        <Link to="/app/categories" className={rowClassName}>
-          <RowContent
-            icon={Tags}
-            label="Categories"
-            hint="Add, edit and archive spending categories"
-          />
-        </Link>
-        <div aria-hidden className="mx-2 border-t border-(--line)" />
-        {/* Income sources is a task overlay on the /app layout; open it here
-            rather than via /app/income-sources, which redirects to Home. */}
-        <Link
-          to="/app/settings"
-          search={{ task: 'income-sources' }}
-          className={rowClassName}
-        >
-          <RowContent
-            icon={Wallet}
-            label="Income sources"
-            hint="Expected income each cycle and its savings split"
-          />
-        </Link>
-      </div>
-    </SettingsSection>
+    <section
+      aria-labelledby={titleId}
+      className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-1"
+    >
+      <h2
+        id={titleId}
+        className="font-display text-xl font-bold tracking-tight text-sea-ink sm:col-span-full"
+      >
+        Manage
+      </h2>
+      {PAGES.map(({ link, icon: Icon, label, hint }) => (
+        <GlassTile key={label} className="relative rounded-[28px] p-0">
+          <Link
+            {...link}
+            className="group flex flex-1 items-center gap-3 rounded-[inherit] p-4 no-underline -outline-offset-2 hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid sm:p-5"
+          >
+            <span className={cn(beadClassName, 'bg-lagoon/25 text-white')}>
+              <Icon className="size-[1.125rem]" />
+            </span>
+            <span className="min-w-0 flex-1 text-white">
+              <span className="block font-bold">{label}</span>
+              <span className="block text-[0.8rem] text-white/85">{hint}</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-white/85 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+          </Link>
+        </GlassTile>
+      ))}
+    </section>
   )
 }

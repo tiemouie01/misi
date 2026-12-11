@@ -11,6 +11,7 @@ import {
   ReviewStep,
   WelcomeStep,
 } from '#/components/onboarding/onboarding-steps'
+import { GlassBar } from '#/components/marketing/glass-bar'
 import { BrandMark } from '#/components/misi-mark'
 import { ThemeToggle } from '#/components/theme-toggle'
 import { Button } from '#/components/ui/button'
@@ -254,9 +255,10 @@ export function OnboardingWizard({
   const stepProps = { draft, setDraft, goToStep: onStepChange, error }
 
   return (
-    <div className="app-ground flex flex-col">
+    // Clipped: the bottom buttons' glass would make a short page scroll.
+    <div className="app-ground flex flex-col overflow-clip!">
       <WaterWaves />
-      <header className="page-wrap flex items-center justify-between gap-3 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
+      <GlassBar>
         <span className="flex items-center gap-2.5">
           <BrandMark />
           <span className="font-display text-2xl font-bold tracking-tight text-sea-ink">
@@ -264,14 +266,15 @@ export function OnboardingWizard({
           </span>
         </span>
         <ThemeToggle compact />
-      </header>
+      </GlassBar>
 
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-4 sm:pt-8 sm:pb-16">
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-6 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pt-10 sm:pb-16">
         <p className="text-sm font-semibold text-sea-ink-soft">
           Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
         </p>
         <Progress
-          className="mt-2 h-2.5 bg-white/16 dark:bg-lagoon-deep/12 [&_[data-slot=progress-indicator]]:bg-none [&_[data-slot=progress-indicator]]:bg-lagoon"
+          variant="water"
+          className="mt-2.5 bg-white/16 dark:bg-lagoon-deep/12"
           value={((stepIndex + 1) / ONBOARDING_STEPS.length) * 100}
           aria-label="Setup progress"
         />
@@ -286,8 +289,12 @@ export function OnboardingWizard({
           {STEP_INTROS[step]}
         </p>
 
+        {/* Keyed, as glass is drawn in its element. The other steps grow too
+            tall for real glass. */}
         <Card
+          key={step}
           variant="panel"
+          glass={step === 'welcome' || step === 'payday'}
           className="mt-5 gap-0 p-4 max-sm:mb-5 sm:mt-6 sm:p-6"
         >
           {step === 'welcome' && <WelcomeStep {...stepProps} />}
@@ -310,15 +317,18 @@ export function OnboardingWizard({
           )}
         </Card>
 
-        {/* On phones the actions stick to the bottom so Next is always in
+        {/* On phones the actions float at the bottom so Next is always in
             reach, even on long steps. */}
-        <div className="mt-6 flex items-center gap-3 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:mt-auto max-sm:bg-(--header-bg) max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-md">
+        <div
+          data-glass-skip=""
+          className="mt-6 flex items-center gap-3 max-sm:sticky max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:z-10 max-sm:-mx-1.5 max-sm:mt-auto max-sm:rounded-full max-sm:border max-sm:border-(--chip-line) max-sm:bg-(--header-bg) max-sm:p-2 max-sm:shadow-(--card-lift) max-sm:backdrop-blur-md"
+        >
           {!isFirst && (
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               size="lg"
-              className="h-14 px-5 text-base text-sea-ink"
+              className="h-14 px-5 text-base"
               disabled={submitting}
               onClick={goBack}
             >

@@ -45,7 +45,7 @@ function TodoItem({
       )}
     >
       <div className="flex gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-(--surface-strong) text-lagoon-deep shadow-sm">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--surface-strong) text-lagoon-deep shadow-[inset_0_1px_0_var(--inset-glint),0_2px_6px_rgba(6,30,28,0.12)]">
           <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -166,7 +166,7 @@ export function TodoCard({
   if (!autoSave) return null
 
   return (
-    <Card variant="panel" className={cn('gap-4 p-4 sm:p-5', className)}>
+    <Card variant="panel" glass className={cn('gap-4 p-4 sm:p-5', className)}>
       <div className="flex items-center gap-2 px-1">
         <h2 className="text-lg font-bold text-sea-ink">To do</h2>
         <Badge className="min-w-6 justify-center rounded-full px-1.5">1</Badge>

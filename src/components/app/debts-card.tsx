@@ -24,7 +24,7 @@ export function DebtsCard({
   if (open.length === 0) return null
 
   return (
-    <Card variant="panel" className={cn('gap-0 p-4 sm:p-5', className)}>
+    <Card variant="panel" glass className={cn('gap-0 p-4 sm:p-5', className)}>
       <div className="flex items-center justify-between gap-3 px-1">
         <h2 className="text-lg font-bold text-sea-ink">Debts</h2>
         <Link

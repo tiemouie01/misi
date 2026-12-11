@@ -8,7 +8,10 @@ import {
   DEFAULT_PAYDAY_DAY,
   resolveCyclePeriod,
 } from '../../../shared/cycle-period'
-import { SettingsSection } from '#/components/settings/settings-section'
+import {
+  SettingsSection,
+  sheetClassName,
+} from '#/components/settings/settings-section'
 import { useSettingsData } from '#/components/settings/use-settings-data'
 import { Button } from '#/components/ui/button'
 import { Label } from '#/components/ui/label'
@@ -21,7 +24,7 @@ import {
 } from '#/components/ui/select'
 import { errorMessage } from '#/lib/error-message'
 import { updateSettingsOptimistically } from '#/lib/optimistic-settings'
-import { ordinal } from '#/lib/utils'
+import { cn, ordinal } from '#/lib/utils'
 
 const DAY_MS = 86_400_000
 const PAYDAY_DAYS = Array.from({ length: 28 }, (_, index) => index + 1)
@@ -99,14 +102,14 @@ export function CycleSection() {
             </SelectContent>
           </Select>
         </div>
-        <dl className="grid gap-3 rounded-2xl bg-lagoon-deep/6 px-4 py-3 sm:grid-cols-2">
-          <div>
+        <dl className="grid gap-2 sm:grid-cols-2">
+          <div className={cn(sheetClassName, 'px-4 py-3')}>
             <dt className="field-label">This cycle</dt>
             <dd className="mt-1 text-sm font-semibold text-sea-ink">
               {cycleRange(currentCycle)}
             </dd>
           </div>
-          <div>
+          <div className={cn(sheetClassName, 'px-4 py-3')}>
             <dt className="field-label">Next cycle</dt>
             <dd className="mt-1 text-sm font-semibold text-sea-ink">
               {cycleRange(nextCycle)}
