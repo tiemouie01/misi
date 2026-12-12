@@ -18,6 +18,7 @@ import { authClient } from '#/lib/auth-client'
 import { ConvexAuthProvider } from '#/lib/convex-auth'
 import { getToken } from '#/lib/auth-server'
 import { SPLASH_SCREENS } from '#/lib/splash-screens'
+import { appearanceScript, syncAppearance } from '#/lib/use-theme'
 
 import type { ConvexQueryClient } from '@convex-dev/react-query'
 import type { QueryClient } from '@tanstack/react-query'
@@ -84,13 +85,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
       {
         name: 'theme-color',
-        media: '(prefers-color-scheme: light)',
-        content: '#fbfff8',
-      },
-      {
-        name: 'theme-color',
-        media: '(prefers-color-scheme: dark)',
-        content: '#0a1418',
+        content: '#031e35',
       },
       {
         name: 'mobile-web-app-capable',
@@ -157,6 +152,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootComponent() {
   const context = Route.useRouteContext()
+  useEffect(syncAppearance, [])
 
   useEffect(() => {
     lastKnownAuth = context.isAuthenticated
@@ -189,11 +185,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('misi-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');if(localStorage.getItem('misi-sidebar')==='collapsed')document.documentElement.dataset.sidebar='collapsed'}catch(e){}})()`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
         <HeadContent />
       </head>
       <body>

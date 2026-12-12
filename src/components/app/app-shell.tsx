@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { useOptionalQuickAdd } from '#/components/app/quick-add-provider'
 import { GlassLayer } from '#/components/liquid-glass/glass-layer'
 import { BrandMark } from '#/components/misi-mark'
+import { ThemeToggle } from '#/components/theme-toggle'
 import { Button } from '#/components/ui/button'
 import {
   Popover,
@@ -177,7 +178,7 @@ function NavLink({
 }
 
 const sidebarLinkClassName =
-  'flex h-11 items-center gap-3 rounded-full px-4 text-[0.95rem] font-semibold whitespace-nowrap text-sea-ink-soft no-underline outline-none transition-colors hover:bg-(--chip-bg) hover:text-sea-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-[#d0f6ee] data-[status=active]:font-bold data-[status=active]:text-[#093d40]! [&_svg]:size-5 [&_svg]:shrink-0 sidebar-collapsed:h-14 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-1 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:px-0 sidebar-collapsed:text-[0.6875rem]'
+  'flex h-11 items-center gap-3 rounded-full px-4 text-[0.95rem] font-semibold whitespace-nowrap text-sea-ink-soft no-underline outline-none transition-colors hover:bg-(--chip-bg) hover:text-sea-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-(--water-foam) data-[status=active]:font-bold data-[status=active]:text-(--water-deep)! [&_svg]:size-5 [&_svg]:shrink-0 sidebar-collapsed:h-14 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-1 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:px-0 sidebar-collapsed:text-[0.6875rem]'
 
 function saveSidebarState(collapsed: boolean) {
   try {
@@ -299,20 +300,23 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
       aria-label="Menu"
       className="sticky top-0 hidden h-dvh w-66 shrink-0 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex sidebar-narrow:w-24"
     >
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[28px] border border-white/20 bg-[#052729]/50 backdrop-blur-xl backdrop-saturate-150 [--chip-bg:color-mix(in_oklab,var(--ground-a),var(--lagoon)_8%)] [--link-bg-hover:color-mix(in_oklab,var(--ground-a),var(--lagoon)_16%)] px-3 pt-4 pb-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_32px_rgba(6,30,28,0.18)] dark:border-(--line) dark:bg-[#020d0d]/55 sidebar-collapsed:px-1.5">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[28px] border border-white/20 bg-(--ground-b)/55 backdrop-blur-xl backdrop-saturate-150 [--chip-bg:color-mix(in_oklab,var(--ground-a),var(--lagoon)_8%)] [--link-bg-hover:color-mix(in_oklab,var(--ground-a),var(--lagoon)_16%)] px-3 pt-4 pb-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_32px_rgba(6,30,28,0.18)] dark:border-(--line) sidebar-collapsed:px-1.5">
         {/* Fixed width while expanded so the slide clips content instead of
           reflowing it; the rail layout fades in once the slide ends. */}
         <div className="flex w-56.5 flex-1 flex-col gap-6 sidebar-collapsed:w-full sidebar-collapsed:animate-in sidebar-collapsed:items-center sidebar-collapsed:duration-200 sidebar-collapsed:fade-in-0">
-          <Link
-            to="/app"
-            aria-label="Misi home"
-            className="flex items-center gap-2.5 px-1 no-underline"
-          >
-            <BrandMark />
-            <span className="font-display text-2xl font-bold tracking-tight text-sea-ink sidebar-collapsed:hidden">
-              Misi
-            </span>
-          </Link>
+          <div className="flex items-center justify-between sidebar-collapsed:flex-col sidebar-collapsed:gap-3">
+            <Link
+              to="/app"
+              aria-label="Misi home"
+              className="flex items-center gap-2.5 px-1 no-underline"
+            >
+              <BrandMark />
+              <span className="font-display text-2xl font-bold tracking-tight text-sea-ink sidebar-collapsed:hidden">
+                Misi
+              </span>
+            </Link>
+            <ThemeToggle compact />
+          </div>
 
           <AddButton className="h-12 w-full justify-start gap-2 pr-3 pl-4 text-sm sidebar-collapsed:size-16 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-0.5 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:p-0 sidebar-collapsed:text-xs">
             <Plus
@@ -390,6 +394,7 @@ export function AppMobileHeader() {
             Misi
           </span>
         </Link>
+        <ThemeToggle compact className="ml-auto" />
         <Button
           asChild
           variant="ghost"
@@ -410,7 +415,7 @@ export function AppMobileHeader() {
 }
 
 const bottomNavLinkClassName =
-  'flex h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold text-white/85! no-underline outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-white data-[status=active]:font-extrabold data-[status=active]:text-[#10302f]! dark:data-[status=active]:bg-[#cdece6] [&_svg]:size-5.5 [&_svg]:shrink-0'
+  'flex h-13 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold text-white/85! no-underline outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-(--water-foam) data-[status=active]:font-extrabold data-[status=active]:text-(--water-deep)! [&_svg]:size-5.5 [&_svg]:shrink-0'
 
 function BottomNavLink({ item }: { item: (typeof APP_NAV)[number] }) {
   const Icon = item.icon
@@ -423,7 +428,8 @@ function BottomNavLink({ item }: { item: (typeof APP_NAV)[number] }) {
 }
 
 /** Phone tab bar floating over the page, with Add raised in the middle,
- * reachable from every page. Tinted glass: clear glass would picture the page
+ * reachable from every page. Equal outer columns leave room for Categories
+ * on narrow phones while keeping Add centred. Tinted glass: clear glass would picture the page
  * again on every frame of a scroll, which drops frames on a phone. */
 export function AppBottomNav() {
   const [home, budget, debts, categories] = APP_NAV
@@ -432,13 +438,13 @@ export function AppBottomNav() {
       aria-label="App"
       data-glass-skip=""
       data-glass-host=""
-      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 grid h-16 grid-cols-5 items-center rounded-full border border-white/20 bg-[#10494e]/95 px-1.5 shadow-[0_10px_30px_rgba(3,29,34,0.32)] backdrop-blur-xl dark:bg-[#112e32]/95 md:hidden"
+      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 grid h-16 grid-cols-[minmax(4.125rem,1fr)_1fr_minmax(3.75rem,1fr)_1fr_minmax(4.125rem,1fr)] items-center rounded-full border border-white/20 bg-(--ground-a)/95 px-1.5 shadow-[0_10px_30px_rgba(3,29,34,0.32)] backdrop-blur-xl md:hidden"
     >
       <GlassLayer material="tinted" swell={false} optics={BAR_GLASS} />
       <BottomNavLink item={home} />
       <BottomNavLink item={budget} />
       <div className="flex flex-col items-center self-end pb-2">
-        <AddButton className="-mt-8 size-15 p-0 [--btn-a:#62cbc4] [--btn-text:#06282c] dark:[--btn-a:#60d7cf] dark:[--btn-text:#06231d]">
+        <AddButton className="-mt-8 size-15 p-0 [--btn-a:var(--water-light)] [--btn-text:var(--water-deep)]">
           <Plus className="size-6.5" strokeWidth={2.6} />
         </AddButton>
         <span

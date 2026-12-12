@@ -8,7 +8,7 @@ export function AppearanceSection() {
     <SettingsSection
       title="Appearance"
       icon={Palette}
-      description="System follows your device's light or dark setting."
+      description="These choices are saved on this device."
     >
       <ThemeToggle className="w-full" />
     </SettingsSection>

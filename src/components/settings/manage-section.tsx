@@ -37,7 +37,7 @@ export function ManageSection() {
             {...link}
             className="group flex flex-1 items-center gap-3 rounded-[inherit] p-4 no-underline -outline-offset-2 transition-colors hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid sm:p-5"
           >
-            <Bead color="#89f2de" className="text-white">
+            <Bead color="var(--water-light)" className="text-white">
               <Icon className="size-[1.125rem]" />
             </Bead>
             <span className="min-w-0 flex-1 text-white">

@@ -14,7 +14,7 @@ const cardVariants = cva(
         default: 'border-(--line) bg-card shadow-sm',
         island: 'island-shell',
         subtle: 'border-(--chip-line) bg-(--chip-bg)',
-        /* Frosted glass; made for the app's teal ground. */
+        /* Frosted glass; made for the app's dark ground. */
         panel: 'app-card rounded-[28px]',
       },
     },

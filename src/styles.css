@@ -14,72 +14,124 @@
    still-expanded content before the rail layout swaps in. */
 @custom-variant sidebar-narrow (&:is([data-sidebar='collapsed'] *, [data-sidebar-motion='collapsing'] *));
 
+/* Each palette drives the water, glass optics and miniature swatches.
+   Keep the highlights bright on every ground, even in light mode. */
+:root,
+[data-theme='lagoon'] {
+  --water-deep: #031e35;
+  --water-mid: #064b72;
+  --water-current: #00bcaa;
+  --water-light: #71f8d6;
+  --water-ink: #006765;
+}
+
+[data-theme='jade'] {
+  --water-deep: #04271f;
+  --water-mid: #065743;
+  --water-current: #30c378;
+  --water-light: #befa89;
+  --water-ink: #16633b;
+}
+
+[data-theme='sapphire'] {
+  --water-deep: #091b44;
+  --water-mid: #183e99;
+  --water-current: #258bff;
+  --water-light: #83e6ff;
+  --water-ink: #164fba;
+}
+
+[data-theme='amethyst'] {
+  --water-deep: #221344;
+  --water-mid: #523286;
+  --water-current: #aa60ff;
+  --water-light: #edbaff;
+  --water-ink: #6630a1;
+}
+
+[data-theme='rose'] {
+  --water-deep: #38152f;
+  --water-mid: #85304d;
+  --water-current: #f26789;
+  --water-light: #ffcdac;
+  --water-ink: #953157;
+}
+
+[data-theme='amber'] {
+  --water-deep: #2e1d16;
+  --water-mid: #794128;
+  --water-current: #ed892e;
+  --water-light: #ffe393;
+  --water-ink: #87451c;
+}
+
+:root,
+[data-theme] {
+  --water-foam: color-mix(in srgb, var(--water-light) 46%, white);
+}
+
+.palette-swatch {
+  background:
+    radial-gradient(
+      ellipse 100% 130% at 100% 0%,
+      var(--water-current),
+      transparent 85%
+    ),
+    linear-gradient(125deg, var(--water-deep), var(--water-mid));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 40%);
+}
+
 :root {
   color-scheme: light;
-  --sea-ink: #173a40;
-  --sea-ink-soft: #416166;
-  --lagoon: #4fb8b2;
-  --lagoon-deep: #20707a;
-  --palm: #2f6a4a;
-  --coral: #d96a4e;
-  --coral-deep: #a84a32;
+  --sea-ink: var(--water-deep);
+  --sea-ink-soft: color-mix(in srgb, var(--water-deep) 75%, white);
+  --lagoon: color-mix(in srgb, var(--water-current) 85%, var(--water-ink));
+  --lagoon-deep: var(--water-ink);
+  --palm: #236a46;
+  --coral: #e16a50;
+  --coral-deep: #a63b2b;
   --sun: #c98f2d;
   --berry: #9a4a6e;
   --tide: #3a7ca8;
-  --sand: #e7f0e8;
-  --foam: #f3faf5;
-  --surface: rgba(255, 255, 255, 0.74);
-  --surface-strong: rgba(255, 255, 255, 0.9);
-  --line: rgba(23, 58, 64, 0.14);
-  --inset-glint: rgba(255, 255, 255, 0.82);
-  --kicker: rgba(47, 106, 74, 0.9);
-  --bg-base: #e7f3ec;
-  --header-bg: rgba(251, 255, 248, 0.84);
-  --chip-bg: rgba(255, 255, 255, 0.8);
-  --chip-line: rgba(47, 106, 74, 0.18);
-  --link-bg-hover: rgba(255, 255, 255, 0.9);
-  --hero-a: rgba(79, 184, 178, 0.36);
-  --hero-b: rgba(47, 106, 74, 0.2);
-  --btn-a: #1f6e76;
-  --btn-b: #1d5138;
+  --sand: color-mix(in srgb, var(--water-current) 10%, white);
+  --foam: color-mix(in srgb, var(--water-light) 8%, white);
+  --surface: rgb(255 255 255 / 74%);
+  --surface-strong: rgb(255 255 255 / 90%);
+  --line: color-mix(in srgb, var(--water-deep) 15%, transparent);
+  --inset-glint: rgb(255 255 255 / 82%);
+  --kicker: var(--water-ink);
+  --bg-base: var(--sand);
+  --chip-bg: rgb(255 255 255 / 78%);
+  --chip-line: color-mix(in srgb, var(--water-ink) 23%, transparent);
+  --link-bg-hover: var(--foam);
+  --btn-a: var(--water-ink);
+  --btn-b: var(--water-mid);
   --btn-text: #ffffff;
-  --link-hover: #17565d;
-  /* The signed-in app's background (the old hero card's teal) and the solid,
-     framed cards that sit on it. */
-  --ground-a: #125967;
-  --ground-b: #10483f;
-  --card-solid: #ffffff;
+  --link-hover: var(--water-deep);
+  --ground-a: var(--water-mid);
+  --ground-b: var(--water-deep);
+  --card-solid: var(--foam);
   --card-lift:
-    0 2px 5px rgb(6 30 28 / 7%), 0 16px 36px -12px rgb(6 30 28 / 24%);
-  --frost: rgba(255, 255, 255, 0.92);
-  --frost-line: rgba(255, 255, 255, 0.6);
-  /* Where a dialog's pinned actions cover what scrolls under them. */
-  --pane-solid: color-mix(in srgb, var(--card-solid) 94%, var(--lagoon));
-  /* Segmented controls: the track, the glass lens on it and its label. */
-  --track: rgba(23, 58, 64, 0.09);
+    0 2px 5px rgb(0 0 0 / 7%),
+    0 16px 36px -12px color-mix(in srgb, var(--water-deep) 36%, transparent);
+  --frost: color-mix(in srgb, var(--card-solid) 92%, transparent);
+  --frost-line: rgb(255 255 255 / 64%);
+  --pane-solid: color-mix(in srgb, var(--card-solid) 96%, var(--lagoon));
+  --track: color-mix(in srgb, var(--water-deep) 10%, transparent);
   --lens: #ffffff;
-  --lens-ink: var(--sea-ink);
-  /* Fields are wells pressed into the glass. */
-  --well: rgb(250 255 254 / 70%);
-  --well-line: rgba(23, 58, 64, 0.16);
-  --well-shade: rgb(6 34 30 / 7%);
-  /* Dims the page behind dialogs and sheets, tinted like the ground. */
-  --scrim: rgba(8, 38, 36, 0.5);
-  /* Water on the ground (water.tsx): waves along the bottom. */
-  --wave-back: rgba(6, 34, 30, 0.1);
-  --wave-front: rgba(6, 34, 30, 0.13);
-  --wave-crest: rgba(255, 255, 255, 0.1);
-  /* Lit water on the ground, for liquid glass to bend (water.tsx). */
-  --lit-wave: rgba(120, 226, 214, 0.12);
-  --lit-crest: rgba(214, 255, 247, 0.16);
-  --lit-bubble: rgba(190, 255, 243, 0.34);
+  --lens-ink: var(--water-deep);
+  --well: rgb(255 255 255 / 70%);
+  --well-line: color-mix(in srgb, var(--water-deep) 19%, transparent);
+  --well-shade: color-mix(in srgb, var(--water-deep) 9%, transparent);
+  --scrim: color-mix(in srgb, var(--water-deep) 56%, transparent);
+  --lit-bubble: color-mix(in srgb, var(--water-light) 34%, transparent);
   /* Height of the phone bottom tab bar (app-shell.tsx), safe area included.
      The /app layout's bottom spacing offsets from it. */
   --app-bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
 
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
+  --card: var(--card-solid);
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
@@ -120,57 +172,48 @@
 
 .dark {
   color-scheme: dark;
-  --sea-ink: #d7ece8;
-  --sea-ink-soft: #afcdc8;
-  --lagoon: #60d7cf;
-  --lagoon-deep: #8de5db;
-  --palm: #6ec89a;
-  --coral: #e08a72;
-  --coral-deep: #d96a4e;
-  --sun: #e0b25e;
-  --berry: #c98aa8;
-  --tide: #7ab3d8;
-  --sand: #0f1a1e;
-  --foam: #101d22;
-  --surface: rgba(16, 30, 34, 0.8);
-  --surface-strong: rgba(15, 27, 31, 0.92);
-  --line: rgba(141, 229, 219, 0.18);
-  --inset-glint: rgba(194, 247, 238, 0.14);
-  --kicker: #b8efe5;
-  --bg-base: #0a1418;
-  --header-bg: rgba(10, 20, 24, 0.8);
-  --chip-bg: rgba(141, 229, 219, 0.09);
-  --chip-line: rgba(141, 229, 219, 0.24);
-  --link-bg-hover: rgba(24, 44, 49, 0.8);
-  --hero-a: rgba(96, 215, 207, 0.18);
-  --hero-b: rgba(110, 200, 154, 0.12);
-  --btn-a: #4fc4ba;
-  --btn-b: #4ea87c;
-  --btn-text: #06231d;
-  --link-hover: #b8efe5;
-  --ground-a: #0d2931;
-  --ground-b: #081e1c;
-  --card-solid: #132b2d;
+  --sea-ink: color-mix(in srgb, var(--water-foam) 48%, white);
+  --sea-ink-soft: color-mix(in srgb, var(--water-foam) 82%, var(--water-deep));
+  --lagoon: color-mix(in srgb, var(--water-current) 44%, var(--water-light));
+  --lagoon-deep: var(--water-light);
+  --palm: #7addae;
+  --coral: #ff967f;
+  --coral-deep: #ffad98;
+  --sun: #efc472;
+  --berry: #da9abb;
+  --tide: #88c5ed;
+  --sand: color-mix(in srgb, var(--water-deep) 65%, black);
+  --foam: color-mix(in srgb, var(--water-deep) 80%, black);
+  --surface: color-mix(in srgb, var(--card-solid) 80%, transparent);
+  --surface-strong: color-mix(in srgb, var(--card-solid) 92%, transparent);
+  --line: color-mix(in srgb, var(--water-foam) 18%, transparent);
+  --inset-glint: color-mix(in srgb, var(--water-foam) 16%, transparent);
+  --kicker: var(--water-foam);
+  --chip-bg: color-mix(in srgb, var(--water-light) 9%, transparent);
+  --chip-line: color-mix(in srgb, var(--water-light) 25%, transparent);
+  --link-bg-hover: color-mix(
+    in srgb,
+    var(--water-light) 15%,
+    var(--water-deep)
+  );
+  --btn-a: var(--water-light);
+  --btn-b: var(--lagoon);
+  --btn-text: var(--water-deep);
+  --link-hover: var(--water-foam);
+  --ground-a: color-mix(in srgb, var(--water-mid) 54%, black);
+  --ground-b: color-mix(in srgb, var(--water-deep) 47%, black);
+  --card-solid: color-mix(in srgb, var(--water-deep) 86%, #42444b);
   --card-lift: 0 2px 6px rgb(0 0 0 / 14%), 0 18px 40px -14px rgb(0 0 0 / 42%);
-  --frost: rgba(19, 43, 45, 0.9);
-  --frost-line: rgba(141, 229, 219, 0.2);
-  --track: rgba(141, 229, 219, 0.1);
-  --lens: #cdece6;
-  --lens-ink: #10302f;
-  --well: rgba(2, 14, 14, 0.34);
-  --well-line: rgba(141, 229, 219, 0.2);
-  --well-shade: rgba(0, 0, 0, 0.4);
-  --scrim: rgba(2, 12, 11, 0.62);
-  --wave-back: rgba(0, 0, 0, 0.16);
-  --wave-front: rgba(0, 0, 0, 0.2);
-  --wave-crest: rgba(141, 229, 219, 0.1);
-  --lit-wave: rgba(96, 215, 207, 0.1);
-  --lit-crest: rgba(141, 229, 219, 0.15);
-  --lit-bubble: rgba(120, 235, 220, 0.42);
+  --frost-line: color-mix(in srgb, var(--water-foam) 21%, transparent);
+  --track: color-mix(in srgb, var(--water-light) 11%, transparent);
+  --lens: var(--water-foam);
+  --well: rgb(0 0 0 / 28%);
+  --well-line: var(--chip-line);
+  --well-shade: rgb(0 0 0 / 40%);
+  --scrim: rgb(0 0 0 / 62%);
 
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.141 0.005 285.823);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.141 0.005 285.823);
   --popover-foreground: oklch(0.985 0 0);
@@ -269,65 +312,16 @@ body {
   margin: 0;
   color: var(--sea-ink);
   font-family: var(--font-sans);
-  background-color: var(--bg-base);
-  background:
-    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),
-    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),
-    radial-gradient(
-      720px 380px at 50% 115%,
-      rgba(79, 184, 178, 0.1),
-      transparent 68%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--sand) 68%, white) 0%,
-      var(--foam) 44%,
-      var(--bg-base) 100%
-    );
+  background: linear-gradient(150deg, var(--foam), var(--bg-base));
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0.28;
-  background:
-    radial-gradient(
-      circle at 20% 15%,
-      rgba(255, 255, 255, 0.8),
-      transparent 34%
-    ),
-    radial-gradient(
-      circle at 78% 26%,
-      rgba(79, 184, 178, 0.2),
-      transparent 42%
-    ),
-    radial-gradient(circle at 42% 82%, rgba(47, 106, 74, 0.14), transparent 36%);
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0.14;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
-}
-
 @layer base {
   a {
     color: var(--lagoon-deep);
-    text-decoration-color: rgba(50, 143, 151, 0.4);
+    text-decoration-color: var(--chip-line);
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
   }
@@ -384,7 +378,7 @@ pre code {
      bounded sticky surfaces where it is visible and worth the scroll cost. */
 }
 
-/* The signed-in app sits on a teal ground. Text straight on the ground turns
+/* The app sits on a dark ground. Text straight on the ground turns
    light by flipping the palette; cards and .app-surface reset it from the
    snapshot body takes of the normal palette. */
 body {
@@ -413,51 +407,63 @@ body {
   isolation: isolate;
   min-height: 100dvh;
   color: var(--sea-ink);
-  /* Spans the whole page, so tall pages and full-page captures stay teal. On
-     the element, not `::before`, so liquid glass can see it; the colour under
-     the gradient is what the glass takes for its own. */
+  /* Glass samples actual elements, including these pools of light. Keep the
+     contrast strongest behind the top-left text and along both page edges. */
   background:
     radial-gradient(
-      ellipse 65rem 42rem at 80% -8rem,
-      rgb(98 216 210 / 18%),
-      transparent 76%
+      ellipse 65% 34rem at 94% 9rem,
+      var(--glow),
+      transparent 95%
     ),
-    linear-gradient(150deg, var(--ground-a), var(--ground-b)) var(--ground-a);
-  --sea-ink: #ffffff;
-  --sea-ink-soft: rgba(255, 255, 255, 0.9);
-  --lagoon-deep: #b8efe5;
-  --line: rgba(255, 255, 255, 0.16);
-  --chip-bg: rgba(255, 255, 255, 0.1);
-  --chip-line: rgba(255, 255, 255, 0.22);
-  --link-bg-hover: rgba(255, 255, 255, 0.16);
-  --link-hover: #ffffff;
-  --kicker: rgba(255, 255, 255, 0.8);
-  --header-bg: rgba(29, 88, 84, 0.8);
-  --btn-a: #62cbc4;
+    radial-gradient(
+      ellipse 54% 32rem at -8% 45rem,
+      var(--glow),
+      transparent 94%
+    ),
+    radial-gradient(
+      ellipse 88% 55rem at 82% 100%,
+      var(--glow),
+      transparent 96%
+    ),
+    linear-gradient(
+        142deg,
+        var(--ground-b),
+        var(--ground-a) 52%,
+        var(--ground-b)
+      )
+      var(--ground-b);
+  --glow: color-mix(in srgb, var(--water-current) 48%, transparent);
+  --sea-ink: #fff;
+  --sea-ink-soft: rgb(255 255 255 / 89%);
+  --lagoon-deep: var(--water-foam);
+  --line: rgb(255 255 255 / 17%);
+  --chip-bg: rgb(255 255 255 / 10%);
+  --chip-line: rgb(255 255 255 / 24%);
+  --link-bg-hover: rgb(255 255 255 / 16%);
+  --link-hover: #fff;
+  --kicker: var(--water-foam);
+  --header-bg: color-mix(in srgb, var(--ground-b) 78%, transparent);
+  --btn-a: var(--water-light);
   --btn-b: var(--lagoon);
-  --btn-text: #06282c;
-  --track: rgba(0, 0, 0, 0.2);
-  --lens: #ffffff;
-  --lens-ink: var(--ground-a);
-  --well: rgba(0, 0, 0, 0.16);
-  --well-line: rgba(255, 255, 255, 0.2);
-  --inset-glint: rgba(255, 255, 255, 0.12);
-  /* Glass reaches a little past the edge of a phone's screen. */
+  --btn-text: var(--water-deep);
+  --track: rgb(0 0 0 / 22%);
+  --lens: var(--water-foam);
+  --lens-ink: var(--water-deep);
+  --well: rgb(0 0 0 / 16%);
+  --well-line: rgb(255 255 255 / 20%);
+  --inset-glint: rgb(255 255 255 / 16%);
   overflow-x: clip;
 }
 
 .dark .app-ground {
-  --sea-ink: #eaf6f3;
-  --sea-ink-soft: #afcdc8;
-  --lagoon-deep: #8de5db;
-  --line: rgba(141, 229, 219, 0.14);
-  --chip-bg: rgba(141, 229, 219, 0.08);
-  --chip-line: rgba(141, 229, 219, 0.2);
-  --link-bg-hover: rgba(141, 229, 219, 0.14);
-  --header-bg: rgba(14, 40, 40, 0.82);
-  --btn-a: var(--lagoon);
-  --btn-text: #06231d;
-  --lens: #eaf6f3;
+  --glow: color-mix(in srgb, var(--water-current) 30%, transparent);
+  --sea-ink-soft: color-mix(in srgb, var(--water-foam) 86%, var(--ground-b));
+}
+
+@media (max-width: 40rem) {
+  .app-ground {
+    --glow: color-mix(in srgb, var(--water-current) 34%, transparent);
+  }
 }
 
 .app-ground :is([data-slot='card'], .island-shell, .app-surface) {
@@ -482,15 +488,9 @@ body {
   --inset-glint: var(--surface-inset-glint);
 }
 
-/* Overscroll past the ground shows its end colour, not the light body.
-   Skip painting the light body's hidden fixed backdrop layers underneath. */
+/* Match overscroll to the ends of the water. */
 body:has(.app-ground) {
   background: var(--ground-b);
-}
-
-body:has(.app-ground)::before,
-body:has(.app-ground)::after {
-  content: none;
 }
 
 /* Cards on the ground are thick frosted glass: no `backdrop-filter`, which
@@ -619,7 +619,7 @@ a {
   height: 2px;
   transform: scaleX(0);
   transform-origin: left;
-  background: linear-gradient(90deg, var(--lagoon), #7ed3bf);
+  background: linear-gradient(90deg, var(--lagoon), var(--water-light));
   transition: transform 170ms ease;
 }
 

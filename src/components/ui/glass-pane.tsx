@@ -17,7 +17,7 @@ const PANE: GlassOptics = {
   shadow: 0,
   borderColor: '#ffffff',
   borderAlpha: 0.7,
-  dark: { tint: 0.72, borderColor: '#8de5db', borderAlpha: 0.28 },
+  dark: { tint: 0.72, borderColor: 'var(--water-foam)', borderAlpha: 0.28 },
 }
 
 /** Makes the element it sits in a pane of liquid glass. Must be the first child

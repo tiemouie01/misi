@@ -244,7 +244,7 @@ function CategoriesPage() {
                 <Bead
                   key={id}
                   color={color}
-                  className="size-10 bg-[color-mix(in_oklab,var(--bead)_70%,#0b3a3d)] bg-[radial-gradient(circle_at_32%_18%,rgba(255,255,255,0.3),transparent_55%)] text-white ring-2 ring-white/25 lg:size-12"
+                  className="size-10 bg-[color-mix(in_oklab,var(--bead)_70%,var(--water-deep))] bg-[radial-gradient(circle_at_32%_18%,rgba(255,255,255,0.3),transparent_55%)] text-white ring-2 ring-white/25 lg:size-12"
                 >
                   <Icon className="size-[1.125rem]" />
                 </Bead>

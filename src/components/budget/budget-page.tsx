@@ -95,7 +95,7 @@ const LAGOON_PROGRESS =
 
 /** The cycle picker's glass: dark water, so its white text reads. */
 const PICKER_GLASS: GlassOptics = {
-  dark: { tintColor: '#0b3a3d', tint: 0.4 },
+  dark: { tintColor: 'var(--water-deep)', tint: 0.4 },
   inner: 0.3,
   shadow: 0.5,
 }

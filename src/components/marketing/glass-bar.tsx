@@ -5,7 +5,7 @@ import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
 
 /** Clear glass buttons on the ground: the water's own colour, lightly shaded. */
 export const PILL_GLASS: GlassOptics = {
-  dark: { tintColor: '#0b3a3d' },
+  dark: { tintColor: 'var(--water-deep)' },
   inner: 0.3,
   shadow: 0.5,
 }

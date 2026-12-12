@@ -1074,7 +1074,7 @@ export function QuickAddSheet({
         </div>
         <div className="grid min-w-0 items-start md:grid-cols-2 md:gap-6">
           <div className="min-w-0 md:top-20 md:[@media(min-height:42rem)]:sticky">
-            <div className="mt-3 flex min-h-24 min-w-0 flex-col items-center justify-center rounded-[20px] border border-white/15 bg-[radial-gradient(ellipse_at_top_right,#278e8999,transparent_75%),linear-gradient(140deg,#103d4a,#10504c)] px-3 py-3 text-center text-white shadow-[inset_0_1px_0_#ffffff26] md:mt-5 md:min-h-28">
+            <div className="mt-3 flex min-h-24 min-w-0 flex-col items-center justify-center rounded-[20px] border border-white/15 bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklab,var(--water-light)_24%,transparent),transparent_75%),linear-gradient(140deg,var(--ground-a),var(--ground-b))] px-3 py-3 text-center text-white shadow-[inset_0_1px_0_#ffffff26] md:mt-5 md:min-h-28">
               <p className="text-sm font-semibold text-white/85">
                 Amount ({amountCurrency})
               </p>
@@ -1091,7 +1091,7 @@ export function QuickAddSheet({
                   variant="ghost"
                   size="sm"
                   disabled={!amountIsValid}
-                  className={`mt-1 text-lg font-bold tabular-nums hover:bg-white/10 hover:text-white disabled:opacity-100 ${amountIsValid ? 'text-[#b8efe5]' : 'text-[#ffc9b8]'}`}
+                  className={`mt-1 text-lg font-bold tabular-nums hover:bg-white/10 hover:text-white disabled:opacity-100 ${amountIsValid ? 'text-(--water-foam)' : 'text-[color-mix(in_oklab,var(--coral),white_60%)]'}`}
                   onClick={commitExpression}
                 >
                   {expressionPreview}

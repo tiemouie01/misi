@@ -63,7 +63,11 @@ function PaceChip({
       <Icon
         className={cn(
           'size-3.5',
-          pace === 'over' ? 'text-coral' : warn ? 'text-sun' : 'text-lagoon',
+          pace === 'over'
+            ? 'text-coral'
+            : warn
+              ? 'text-sun'
+              : 'text-(--water-light)',
         )}
         strokeWidth={2.4}
       />
@@ -178,6 +182,13 @@ export function SummaryTiles({
   const [chartOpen, setChartOpen] = useState(false)
   const openChart = spend && hasPlan ? () => setChartOpen(true) : undefined
 
+  const balanceClass = cn(
+    'text-[clamp(1.75rem,13cqi,4.5rem)] leading-none font-extrabold tracking-[-0.045em] wrap-anywhere tabular-nums',
+    hasPlan && spendingLeft < 0
+      ? 'text-[color-mix(in_oklab,var(--coral),white_45%)]'
+      : 'text-(--water-foam)',
+  )
+
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-2 xl:gap-x-6">
       {/* The main number, on the biggest pane, over a tube of water. */}
@@ -186,17 +197,15 @@ export function SummaryTiles({
           <h2 className="font-display text-lg font-semibold tracking-tight text-sea-ink sm:text-xl">
             Left to spend
           </h2>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--chip-line) bg-white/8 px-3 py-1 text-xs font-semibold text-sea-ink-soft sm:text-sm">
-            <CalendarDays aria-hidden className="size-4 text-lagoon-deep" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--chip-line) bg-(--water-light)/10 px-3 py-1 text-xs font-semibold text-sea-ink-soft sm:text-sm">
+            <CalendarDays aria-hidden className="size-4 text-(--water-foam)" />
             Payday {paydayLabel}
           </span>
         </div>
         {hasPlan ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className="text-[clamp(1.75rem,13cqi,4.5rem)] leading-none font-extrabold tracking-[-0.045em] wrap-anywhere tabular-nums">
-                {money(spendingLeft)}
-              </p>
+              <p className={balanceClass}>{money(spendingLeft)}</p>
               <PaceChip pace={pace} onOpen={openChart} />
             </div>
             {/* Water that drains as money is spent. */}
@@ -207,7 +216,9 @@ export function SummaryTiles({
               aria-label="Money left of this month's plan"
               className={cn(
                 'h-4 bg-black/25 shadow-[inset_0_2px_5px_rgba(0,0,0,0.3),0_1px_0_rgba(255,255,255,0.16)] sm:h-5',
-                pace === 'fast' && '[--water:var(--sun)]',
+                pace === 'fast'
+                  ? '[--water:var(--sun)]'
+                  : '[--water:var(--water-light)]',
               )}
             />
             <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-sea-ink-soft tabular-nums">
@@ -223,9 +234,7 @@ export function SummaryTiles({
           </>
         ) : (
           <>
-            <p className="text-[clamp(1.75rem,13cqi,4.5rem)] leading-none font-extrabold tracking-[-0.045em] wrap-anywhere tabular-nums">
-              {money(0)}
-            </p>
+            <p className={balanceClass}>{money(0)}</p>
             <p className="text-sm text-sea-ink-soft">
               You haven't planned this month's spending yet.{' '}
               <Link
@@ -260,7 +269,7 @@ export function SummaryTiles({
           >
             <ChevronRight
               aria-hidden
-              className="absolute top-4 right-3.5 size-4 text-sea-ink-soft sm:top-5 sm:right-4"
+              className="absolute top-4 right-3.5 size-4 text-(--water-foam) sm:top-5 sm:right-4"
             />
           </Button>
         ) : null}
@@ -281,7 +290,7 @@ export function SummaryTiles({
           Net worth
           <Landmark
             aria-hidden
-            className="absolute top-5 right-5 hidden size-4 text-lagoon-deep @3xs:block"
+            className="absolute top-5 right-5 hidden size-4 text-(--water-foam) @3xs:block"
           />
         </h2>
         <p

@@ -36,7 +36,7 @@ function Progress({
       className={cn(
         'relative h-2 w-full overflow-hidden rounded-full bg-(--line)',
         // The tube's glass, over the water: lit along the top, shaded below.
-        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-linear-to-b after:from-white/35 after:via-transparent after:via-55% after:to-[#06221e]/20 after:shadow-[inset_0_1px_2px_rgba(6,34,30,0.28),inset_0_-1px_0_rgba(255,255,255,0.22)] after:content-['']",
+        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-linear-to-b after:from-white/35 after:via-transparent after:via-55% after:to-(--water-deep)/20 after:shadow-[inset_0_1px_2px_rgba(6,34,30,0.28),inset_0_-1px_0_rgba(255,255,255,0.22)] after:content-['']",
         water && 'h-3.5 [--water:var(--lagoon)]',
         className,
       )}
@@ -45,7 +45,7 @@ function Progress({
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
         className={cn(
-          'h-full w-full rounded-full bg-linear-to-r from-lagoon to-palm transition-transform duration-300 ease-out',
+          'h-full w-full rounded-full bg-linear-to-r from-lagoon to-(--water-ink) transition-transform duration-300 ease-out',
           water && 'relative rounded-r-none bg-none bg-(--water) duration-700',
         )}
         style={{ transform: `translateX(-${100 - percentage}%)` }}

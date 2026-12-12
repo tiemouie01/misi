@@ -85,7 +85,7 @@ const bootstrapQuery = convexQuery(api.misi.bootstrap, {})
 
 /** Deep-water glass for the small pill back to the list. */
 const BACK_GLASS: GlassOptics = {
-  dark: { tintColor: '#0b3a3d' },
+  dark: { tintColor: 'var(--water-deep)' },
   inner: 0.3,
   shadow: 0.5,
 }

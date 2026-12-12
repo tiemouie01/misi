@@ -45,7 +45,7 @@ function TodoItem({
       )}
     >
       <div className="flex gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--surface-strong) text-lagoon-deep shadow-[inset_0_1px_0_var(--inset-glint),0_2px_6px_rgba(6,30,28,0.12)]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--surface-strong) text-lagoon-deep shadow-[inset_0_1px_0_var(--inset-glint),0_2px_6px_var(--well-shade)]">
           <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
