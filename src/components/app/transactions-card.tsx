@@ -19,7 +19,6 @@ import {
   AlertDialogTitle,
 } from '#/components/ui/alert-dialog'
 import { Button } from '#/components/ui/button'
-import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { Card } from '#/components/ui/card'
 import { canDeleteTransaction, canMutateTransaction } from '#/lib/app-data'
 import { resolveCategory } from '#/lib/categories'
@@ -230,7 +229,7 @@ function TransactionRow({
   const content = (
     <>
       <span
-        className="grid size-10 place-items-center rounded-xl"
+        className="grid size-10 place-items-center rounded-full shadow-[inset_0_1px_0_var(--inset-glint)]"
         style={{
           background: `color-mix(in oklab, ${copy.color} 14%, transparent)`,
           color: copy.color,
@@ -332,7 +331,7 @@ export function TransactionDayGroups({
       )
     return (
       <section key={group.day} className="mt-4 @xl:mt-5">
-        <div className="flex items-baseline justify-between gap-3 px-2">
+        <div className="flex items-baseline justify-between gap-3 rounded-xl bg-lagoon-deep/8 px-3 py-1.5">
           <h3 className="text-sm font-bold text-sea-ink">{group.day}</h3>
           {spent > 0 && (
             <span className="text-[0.8rem] text-sea-ink-soft tabular-nums">
@@ -340,7 +339,7 @@ export function TransactionDayGroups({
             </span>
           )}
         </div>
-        <ul className="mt-1.5 space-y-0.5">
+        <ul className="mt-1 divide-y divide-(--line)">
           {group.txns.map((transaction) => (
             <TransactionRow
               key={transaction.id}
@@ -373,14 +372,13 @@ export function TransactionsCard({
       variant="panel"
       className={cn('@container gap-0 p-4 sm:p-6', className)}
     >
-      <div className="flex items-center justify-between gap-3 px-2">
-        <h2 className="text-lg font-bold text-sea-ink">Recent activity</h2>
-        <CurrencyToggle />
-      </div>
+      <h2 className="font-display px-2 text-xl font-bold tracking-tight text-sea-ink">
+        Recent activity
+      </h2>
 
       {transactions.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-lagoon-deep/10 text-lagoon-deep">
+          <span className="grid mb-2 size-14 place-items-center rounded-full border border-(--chip-line) bg-lagoon-deep/10 text-lagoon-deep shadow-[inset_0_1px_0_var(--inset-glint)]">
             <ReceiptText className="size-6" />
           </span>
           <p className="font-bold text-sea-ink">Nothing recorded yet</p>

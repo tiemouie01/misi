@@ -109,9 +109,9 @@ function ExpectedWindowPicker({
         <Button
           id={id}
           type="button"
-          variant="outline"
+          variant="ghost"
           className={cn(
-            'h-10 w-full justify-start rounded-xl px-3 text-left text-sm font-normal shadow-sm',
+            'glass-well h-10 w-full justify-start rounded-xl border px-3 text-left text-sm font-normal text-sea-ink',
             !value && 'text-sea-ink-soft/70',
           )}
           aria-label="Days this money comes"
@@ -145,14 +145,13 @@ function ExpectedWindowPicker({
               <Button
                 key={day}
                 type="button"
-                variant="ghost"
+                variant={isEdge ? 'default' : 'ghost'}
                 aria-label={ordinal(day)}
                 aria-pressed={inWindow}
                 className={cn(
-                  'h-10 w-full rounded-lg p-0 text-sm font-semibold text-sea-ink tabular-nums sm:h-9',
-                  inWindow && 'bg-lagoon/15 hover:bg-lagoon/25',
-                  isEdge &&
-                    'bg-lagoon text-(--btn-text) hover:bg-lagoon-deep hover:text-(--btn-text)',
+                  'h-10 w-full p-0 font-semibold tabular-nums sm:h-9',
+                  !isEdge && 'text-sea-ink',
+                  inWindow && !isEdge && 'bg-lagoon/20 hover:bg-lagoon/30',
                 )}
                 onClick={() => pickDay(day)}
               >
@@ -167,11 +166,11 @@ function ExpectedWindowPicker({
         <div className="mt-2 flex items-center justify-between gap-2 border-t border-(--line) pt-2">
           <p
             aria-live="polite"
-            className="min-w-0 truncate text-[0.8rem] font-semibold text-sea-ink"
+            className="min-w-0 text-[0.8rem] font-semibold text-sea-ink"
           >
             {pendingStart === null
               ? value || 'Tap a start day'
-              : `From the ${ordinal(pendingStart)}: tap an end day`}
+              : `From the ${ordinal(pendingStart)}. Pick an end day.`}
           </p>
           <div className="flex shrink-0 gap-1">
             <Button
@@ -190,7 +189,7 @@ function ExpectedWindowPicker({
             <Button
               type="button"
               size="sm"
-              className="hover:translate-y-0 max-sm:h-10"
+              className="max-sm:h-10"
               onClick={() => {
                 setOpen(false)
                 setPendingStart(null)
@@ -233,7 +232,7 @@ function SavingsRateStepper({
   }
 
   return (
-    <div className="flex h-10 items-stretch overflow-hidden rounded-xl border border-(--chip-line) bg-(--chip-bg) shadow-sm focus-within:border-lagoon-deep focus-within:ring-2 focus-within:ring-lagoon/25">
+    <div className="flex h-10 items-stretch glass-well overflow-hidden rounded-xl border outline-lagoon has-[input:focus-visible]:outline-2">
       <Button
         type="button"
         variant="ghost"
@@ -253,7 +252,7 @@ function SavingsRateStepper({
         aria-label="Savings rate percent"
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
-        className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-1 text-center shadow-none focus-visible:border-transparent focus-visible:ring-0"
+        className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent! px-1 text-center shadow-none! focus-visible:border-transparent focus-visible:ring-0"
         onChange={(event) => {
           const next = event.target.value.replace(/[^\d]/g, '')
           if (next === '') {
@@ -282,12 +281,12 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
   const invalid = Boolean(error)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <Label htmlFor="ob-usd-rate">USD rate (K per $1)</Label>
+        <Label htmlFor="ob-usd-rate">Exchange rate (K per US dollar)</Label>
         <Input
           id="ob-usd-rate"
-          className="mt-2"
+          className="mt-2 h-12 text-base"
           inputMode="numeric"
           value={draft.usdRate}
           aria-invalid={invalid || undefined}
@@ -299,7 +298,7 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
             }))
           }
         />
-        <p className="mt-1.5 text-[0.8rem] text-sea-ink-soft">
+        <p className="mt-2 text-sm text-sea-ink-soft">
           Used to count your dollar accounts in kwacha.
         </p>
       </div>
@@ -309,7 +308,7 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
         </Label>
         <Input
           id="ob-default-savings-rate"
-          className="mt-2"
+          className="mt-2 h-12 text-base"
           inputMode="numeric"
           value={draft.defaultSavingsRate}
           aria-invalid={invalid || undefined}
@@ -321,17 +320,17 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
             }))
           }
         />
-        <p className="mt-1.5 text-[0.8rem] text-sea-ink-soft">
-          How much of each pay to put aside. Each income can have its own rate.
+        <p className="mt-2 text-sm text-sea-ink-soft">
+          You can set a different rate for each income source.
         </p>
       </div>
       <div>
         <Label htmlFor="ob-savings-balance">
-          Money in Savings now (optional)
+          Current savings in kwacha (optional)
         </Label>
         <Input
           id="ob-savings-balance"
-          className="mt-2"
+          className="mt-2 h-12 text-base"
           inputMode="numeric"
           placeholder="0"
           value={draft.savingsOpeningBalance}
@@ -350,7 +349,7 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
         />
         <p
           id="ob-savings-balance-hint"
-          className="mt-1.5 text-[0.8rem] text-sea-ink-soft"
+          className="mt-2 text-sm text-sea-ink-soft"
         >
           Only what is already in Savings, in kwacha. Leave out bank, investment
           and dollar accounts.
@@ -457,7 +456,7 @@ export function AccountsStep({ draft, setDraft }: StepProps) {
               type="button"
               variant={selected ? 'default' : 'outline'}
               aria-pressed={selected}
-              className="h-11 px-4 hover:translate-y-0"
+              className="h-11 px-4"
               onClick={() => togglePreset(preset)}
             >
               {preset.name}
@@ -556,7 +555,7 @@ export function IncomeStep({ draft, setDraft, error }: StepProps) {
       {draft.incomeSources.map((source) => (
         <div
           key={source.key}
-          className="space-y-2 rounded-2xl border border-(--line) p-3"
+          className="space-y-3 rounded-[22px] border border-(--line) p-3.5"
         >
           <div className="flex items-start gap-2">
             <Input
@@ -651,7 +650,7 @@ export function IncomeStep({ draft, setDraft, error }: StepProps) {
             type="button"
             variant="secondary"
             aria-pressed={source.isAnchor}
-            className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[0.8rem] font-normal whitespace-normal aria-pressed:border-lagoon-deep aria-pressed:bg-lagoon/10 aria-pressed:text-sea-ink"
+            className="h-auto w-full justify-between rounded-2xl px-4 py-2.5 text-left text-[0.8rem] font-normal whitespace-normal aria-pressed:bg-lagoon/30"
             onClick={() =>
               setDraft((current) => ({
                 ...current,
@@ -663,8 +662,10 @@ export function IncomeStep({ draft, setDraft, error }: StepProps) {
             }
           >
             <span>
-              <span className="font-semibold">Main pay</span>
-              <span className="ml-2">Keeps your pay month in line.</span>
+              <span className="block font-bold">Main pay</span>
+              <span className="mt-0.5 block text-sea-ink-soft">
+                Sets the start of your pay month.
+              </span>
             </span>
             <span className="shrink-0 font-bold">
               {source.isAnchor ? 'Yes' : 'Make main'}

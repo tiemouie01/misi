@@ -10,7 +10,7 @@ export function AppearanceSection() {
       icon={Palette}
       description="System follows your device's light or dark setting."
     >
-      <ThemeToggle className="w-full sm:w-fit" />
+      <ThemeToggle className="w-full" />
     </SettingsSection>
   )
 }

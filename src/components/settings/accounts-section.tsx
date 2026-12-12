@@ -17,7 +17,11 @@ import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import { AddAccountDialog } from '#/components/app/account-dialogs'
 import { useQuickAdd } from '#/components/app/quick-add-provider'
-import { SettingsSection } from '#/components/settings/settings-section'
+import { Bead } from '#/components/debts/glass-list'
+import {
+  SettingsSection,
+  sheetClassName,
+} from '#/components/settings/settings-section'
 import { useSettingsData } from '#/components/settings/use-settings-data'
 import {
   AlertDialog,
@@ -141,15 +145,15 @@ export function AccountsSection() {
   return (
     <SettingsSection
       title="Accounts"
+      glass={false}
       icon={Landmark}
-      description="Rename accounts, choose which count toward spendable, or remove ones you no longer use."
+      description="Choose which accounts count toward your spendable balance."
     >
-      <div className="-my-1 flex flex-col">
-        {active.map((account, index) => (
+      <div className="flex flex-col gap-2.5">
+        {active.map((account) => (
           <AccountRow
             key={account.id}
             account={account}
-            divided={index > 0}
             onToggleSpendable={(checked) =>
               void toggleSpendable(account, checked)
             }
@@ -160,8 +164,8 @@ export function AccountsSection() {
       </div>
       <Button
         type="button"
-        variant="ghost"
-        className="mt-1 -ml-2 justify-start px-2 text-lagoon-deep"
+        variant="secondary"
+        className="mt-4 w-full sm:w-auto"
         onClick={() => setAddOpen(true)}
       >
         <Plus />
@@ -276,13 +280,11 @@ export function AccountsSection() {
 
 function AccountRow({
   account,
-  divided,
   onToggleSpendable,
   onEdit,
   onRemove,
 }: {
   account: Account
-  divided: boolean
   onToggleSpendable: (checked: boolean) => void
   onEdit: () => void
   onRemove: () => void
@@ -293,33 +295,24 @@ function AccountRow({
 
   return (
     <div
-      className={cn(
-        'flex flex-col gap-2 py-3',
-        divided && 'border-t border-(--line)',
-      )}
+      className={cn(sheetClassName, 'flex flex-col gap-2 p-3 sm:p-4 sm:pb-3')}
     >
-      <div className="flex items-center gap-3">
-        <span
-          className="grid size-9 shrink-0 place-items-center rounded-xl"
-          style={{
-            background: `color-mix(in oklab, ${color} 14%, transparent)`,
-            color,
-          }}
-        >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <Bead color={color}>
           <Icon className="size-[1.125rem]" />
-        </span>
+        </Bead>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-sea-ink">{account.name}</p>
           <p className="text-[0.8rem] text-sea-ink-soft">
             {accountMeta(account)}
           </p>
         </div>
-        <p className="shrink-0 font-bold text-sea-ink tabular-nums">
+        <p className="col-start-2 font-bold text-sea-ink tabular-nums wrap-anywhere sm:col-start-3">
           {formatAccountAmount(account)}
         </p>
       </div>
-      {/* Indented past the icon so the controls line up with the name. */}
-      <div className="flex items-center justify-between gap-3 pl-12">
+      {/* From `sm`, indented past the icon so the controls line up with the name. */}
+      <div className="flex items-center justify-between gap-2 border-t border-(--line) pt-2 sm:pl-13">
         <div className="flex min-w-0 items-center gap-2.5">
           <Switch
             id={switchId}
@@ -327,10 +320,7 @@ function AccountRow({
             checked={isSpendableAccount(account)}
             onCheckedChange={onToggleSpendable}
           />
-          <Label
-            htmlFor={switchId}
-            className="mb-0 text-sm! font-semibold! normal-case! tracking-normal! text-sea-ink-soft"
-          >
+          <Label htmlFor={switchId} className="text-sea-ink-soft">
             Counts toward spendable
           </Label>
         </div>
@@ -548,7 +538,7 @@ function RemoveAccountDialog({
               <AlertDialogFooter>
                 <AlertDialogCancel>Close</AlertDialogCancel>
                 {isSpendableAccount(current) && (
-                  <Button asChild variant="secondary">
+                  <Button asChild variant="secondary" className="text-sea-ink!">
                     <Link
                       to="/app/settings"
                       search={{ task: 'reconcile' }}

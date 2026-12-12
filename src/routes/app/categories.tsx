@@ -8,6 +8,8 @@ import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
 import { AppProviders } from '#/components/app/app-providers'
+import { GlassTile } from '#/components/app/home-glass'
+import { Bead, PebbleRow } from '#/components/debts/glass-list'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
@@ -213,7 +215,7 @@ function CategoriesPage() {
     <AppProviders>
       <div className="min-h-screen">
         <main className="page-wrap py-6 sm:py-8">
-          <header className="flex items-end justify-between gap-4">
+          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <h1 className="font-display text-[1.75rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
               Categories
             </h1>
@@ -223,20 +225,34 @@ function CategoriesPage() {
             </Button>
           </header>
 
-          {/* The count sits straight on the teal ground, like home's hero. */}
-          <section className="mt-5 flex flex-col gap-3 py-1 sm:mt-6">
-            <h2 className="text-[0.95rem] font-semibold text-sea-ink-soft">
-              Categories you can pick
-            </h2>
-            <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
-              {active.length}
-            </p>
-            <p className="text-sm text-sea-ink-soft">
-              Customise how your spending is grouped. Tap one to change it.
-            </p>
-          </section>
+          <GlassTile className="mt-5 gap-4 p-5 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-center gap-4 text-white">
+              <p className="text-4xl leading-none font-extrabold tracking-tight tabular-nums sm:text-5xl">
+                {active.length}
+              </p>
+              <div>
+                <h2 className="font-display text-lg font-bold tracking-tight">
+                  Active categories
+                </h2>
+                <p className="text-sm text-white/85">
+                  Choose a category to edit it.
+                </p>
+              </div>
+            </div>
+            <div aria-hidden className="hidden -space-x-2 sm:flex">
+              {active.slice(0, 6).map(({ id, color, icon: Icon }) => (
+                <Bead
+                  key={id}
+                  color={color}
+                  className="size-10 bg-[color-mix(in_oklab,var(--bead)_70%,#0b3a3d)] bg-[radial-gradient(circle_at_32%_18%,rgba(255,255,255,0.3),transparent_55%)] text-white ring-2 ring-white/25 lg:size-12"
+                >
+                  <Icon className="size-[1.125rem]" />
+                </Bead>
+              ))}
+            </div>
+          </GlassTile>
 
-          <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-2 lg:items-start">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-2 lg:items-start">
             {CATEGORY_BUDGET_GROUPS.map((group) => (
               <CategoryListCard
                 key={group}
@@ -295,12 +311,14 @@ function CategoryListCard({
   onRestore?: (category: ManagedCategory) => void
 }) {
   return (
-    <Card variant="panel" className={cn('gap-0 p-4 sm:p-5', className)}>
-      <div className="flex items-baseline justify-between gap-3 px-1">
-        <h2 className="text-lg font-bold text-sea-ink">{title}</h2>
-        <span className="text-sm font-semibold text-sea-ink-soft tabular-nums">
+    <Card variant="panel" className={cn('min-w-0 gap-0 p-4 sm:p-5', className)}>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 className="font-display text-xl font-bold tracking-tight text-sea-ink">
+          {title}
+        </h2>
+        <Badge variant="secondary" className="min-w-7 text-xs tabular-nums">
           {categories.length}
-        </span>
+        </Badge>
       </div>
       {description && (
         <p className="mt-0.5 px-1 text-sm text-sea-ink-soft">{description}</p>
@@ -308,15 +326,15 @@ function CategoryListCard({
       {categories.length === 0 ? (
         <p className="mt-2 px-1 py-3 text-sm text-sea-ink-soft">{empty}</p>
       ) : (
-        <ul className="mt-2 divide-y divide-(--line)">
+        <ul className="mt-4 space-y-2">
           {categories.map((category) => (
-            <li key={category.id}>
+            <PebbleRow key={category.id}>
               <CategoryRow
                 category={category}
                 onEdit={onEdit && (() => onEdit(category))}
                 onRestore={onRestore && (() => onRestore(category))}
               />
-            </li>
+            </PebbleRow>
           ))}
         </ul>
       )}
@@ -341,15 +359,9 @@ function CategoryRow({
         category.archived && 'opacity-60',
       )}
     >
-      <span
-        className="grid size-9 shrink-0 place-items-center rounded-xl"
-        style={{
-          background: `color-mix(in oklab, ${category.color} 14%, transparent)`,
-          color: category.color,
-        }}
-      >
+      <Bead color={category.color}>
         <Icon className="size-[1.125rem]" />
-      </span>
+      </Bead>
       <span className="truncate font-semibold text-sea-ink">
         {category.name}
       </span>
@@ -362,16 +374,19 @@ function CategoryRow({
         type="button"
         variant="ghost"
         aria-label={`Edit ${category.name}`}
-        className="my-1 h-auto min-h-14 w-full justify-start gap-3 rounded-2xl px-1 py-2 text-left font-normal whitespace-normal hover:bg-(--chip-bg) sm:px-2"
+        className="group h-auto min-h-14 min-w-0 flex-1 justify-start gap-3 rounded-[inherit] px-3 py-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
         onClick={onEdit}
       >
         {content}
-        <Pencil className="size-4 text-sea-ink-soft" aria-hidden />
+        <Pencil
+          className="mr-1 size-4 text-sea-ink-soft transition-colors group-hover:text-lagoon-deep"
+          aria-hidden
+        />
       </Button>
     )
   }
   return (
-    <div className="flex min-h-14 items-center gap-3 px-1 py-2 sm:px-2">
+    <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
       {content}
       {onRestore && (
         <Button
@@ -416,7 +431,7 @@ function CategoryDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent sheet className="gap-0 sm:max-w-md">
+      <DialogContent sheet className="sm:max-w-md" bodyClassName="gap-0">
         <DialogTitle className="pr-10">
           {editor.category ? 'Edit category' : 'Add category'}
         </DialogTitle>
@@ -424,25 +439,24 @@ function CategoryDialog({
           Choose a category name, icon, and color.
         </DialogDescription>
 
-        <div className="mt-5 flex justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-lagoon-deep/10 px-3.5 py-2 text-sm font-bold text-sea-ink">
-            <SelectedIcon className="size-4" style={{ color: selectedColor }} />
-            {editor.name.trim() || 'New category'}
-          </span>
-        </div>
-
-        <div className="mt-5">
-          <Label htmlFor="category-name" className="mb-2">
-            Name
-          </Label>
-          <Input
-            id="category-name"
-            disabled={isSystem}
-            value={editor.name}
-            onChange={(event) =>
-              onChange({ ...editor, name: event.target.value })
-            }
-          />
+        <div className="mt-5 flex items-center gap-3 rounded-[20px] border border-(--chip-line) bg-(--chip-bg) p-3 shadow-[inset_0_1px_0_var(--inset-glint)]">
+          <Bead aria-hidden color={selectedColor} className="size-13">
+            <SelectedIcon className="size-6" />
+          </Bead>
+          <div className="min-w-0 flex-1">
+            <Label htmlFor="category-name" className="mb-1.5">
+              Name
+            </Label>
+            <Input
+              id="category-name"
+              placeholder="New category"
+              disabled={isSystem}
+              value={editor.name}
+              onChange={(event) =>
+                onChange({ ...editor, name: event.target.value })
+              }
+            />
+          </div>
         </div>
 
         <fieldset className="mt-5">
@@ -458,7 +472,7 @@ function CategoryDialog({
                   size="icon-sm"
                   aria-label={categoryIcon.label}
                   aria-pressed={editor.iconId === categoryIcon.id}
-                  className="h-10 w-full sm:h-8"
+                  className="h-10 w-full"
                   onClick={() =>
                     onChange({ ...editor, iconId: categoryIcon.id })
                   }
@@ -472,7 +486,7 @@ function CategoryDialog({
 
         <fieldset className="mt-5">
           <legend className="field-label mb-2">Color</legend>
-          <div className="grid grid-cols-8 gap-1.5 sm:flex sm:flex-wrap sm:gap-3">
+          <div className="grid grid-cols-4 gap-3 min-[380px]:grid-cols-8 min-[380px]:gap-2">
             {CATEGORY_COLORS.map((color) => (
               <Button
                 key={color.id}
@@ -481,7 +495,7 @@ function CategoryDialog({
                 size="icon-sm"
                 aria-label={color.label}
                 aria-pressed={editor.colorId === color.id}
-                className="aspect-square h-auto w-full max-w-10 justify-self-center rounded-full hover:opacity-90 sm:size-8 hover:bg-transparent aria-pressed:ring-2 aria-pressed:ring-sea-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-(--card-solid)"
+                className="aspect-square h-auto w-full max-w-10 justify-self-center rounded-full shadow-[inset_0_2px_3px_rgba(255,255,255,0.55),inset_0_-3px_5px_rgba(0,0,0,0.18)] hover:opacity-90 sm:size-8 aria-pressed:ring-2 aria-pressed:ring-sea-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-(--card-solid)"
                 style={{ background: `var(--${color.id})` }}
                 onClick={() => onChange({ ...editor, colorId: color.id })}
               />

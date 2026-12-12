@@ -29,7 +29,7 @@ export function AccountDraftFields({
   onRemove?: () => void
 }) {
   return (
-    <div className="space-y-2 rounded-2xl border border-(--line) p-3">
+    <div className="space-y-3 rounded-[20px] border border-(--chip-line) bg-(--chip-bg) p-3.5 shadow-[inset_0_1px_0_var(--inset-glint)]">
       {!account.isPreset ? (
         <div className="flex items-start gap-2">
           <Input
@@ -55,7 +55,7 @@ export function AccountDraftFields({
           {account.name}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         {!account.isPreset && (
           <>
             <Select
@@ -69,7 +69,7 @@ export function AccountDraftFields({
             >
               <SelectTrigger
                 aria-label="Account type"
-                className="h-10 w-auto rounded-xl"
+                className="min-w-0 w-full"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -87,10 +87,7 @@ export function AccountDraftFields({
                 onChange({ currency: value as Account['currency'] })
               }
             >
-              <SelectTrigger
-                aria-label="Currency"
-                className="h-10 w-auto rounded-xl"
-              >
+              <SelectTrigger aria-label="Currency" className="min-w-0 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -101,6 +98,7 @@ export function AccountDraftFields({
           </>
         )}
         <Input
+          className="col-span-full font-semibold tabular-nums"
           aria-label={`${account.name || 'Account'} balance`}
           inputMode="numeric"
           placeholder={
@@ -112,7 +110,7 @@ export function AccountDraftFields({
           }
         />
       </div>
-      <div className="flex items-center justify-between gap-3 pt-1">
+      <div className="flex items-center justify-between gap-3 border-t border-(--line) pt-3">
         <Label
           htmlFor={`ob-spendable-${account.key}`}
           className="font-bold text-sea-ink"

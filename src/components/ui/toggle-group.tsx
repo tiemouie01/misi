@@ -3,7 +3,12 @@
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import { createContext, useContext } from 'react'
 
-import { toggleVariants } from '#/components/ui/toggle'
+import { GlassLens } from '#/components/liquid-glass/glass-lens'
+import {
+  LensHighlight,
+  lensItemClassName,
+  toggleVariants,
+} from '#/components/ui/toggle'
 import { cn } from '#/lib/utils'
 
 import type { VariantProps } from 'class-variance-authority'
@@ -11,14 +16,16 @@ import type { ComponentProps } from 'react'
 
 type ToggleGroupVariants = VariantProps<typeof toggleVariants>
 
-const ToggleGroupContext = createContext<ToggleGroupVariants>({
+const ToggleGroupContext = createContext<
+  ToggleGroupVariants & { value?: string }
+>({
   size: 'default',
   variant: 'default',
 })
 
 /**
- * A segmented pill, styled like `TabsList` and the header nav: the selected
- * item takes the lagoon highlight.
+ * A segmented pill, styled like `TabsList`. Single and controlled (`value`), the
+ * selection travels as a liquid glass lens.
  */
 function ToggleGroup({
   className,
@@ -27,18 +34,22 @@ function ToggleGroup({
   children,
   ...props
 }: ComponentProps<typeof ToggleGroupPrimitive.Root> & ToggleGroupVariants) {
+  const value = props.type === 'single' ? props.value : undefined
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}
+      data-glass-host={value === undefined ? undefined : ''}
       className={cn(
-        'inline-flex w-fit items-center gap-0.5 rounded-full border border-(--chip-line) bg-(--chip-bg) p-1',
+        'relative isolate inline-flex w-fit items-center gap-0.5 rounded-full bg-(--track) p-1',
         className,
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size }}>
+      {/* The lens must be the group's first child. */}
+      {value !== undefined && <GlassLens value={value} />}
+      <ToggleGroupContext.Provider value={{ variant, size, value }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive.Root>
@@ -47,6 +58,7 @@ function ToggleGroup({
 
 function ToggleGroupItem({
   className,
+  children,
   variant,
   size,
   ...props
@@ -64,10 +76,15 @@ function ToggleGroupItem({
           size: context.size ?? size,
         }),
         'min-w-0 focus-visible:z-10',
+        context.value !== undefined && lensItemClassName,
         className,
       )}
       {...props}
-    />
+    >
+      <LensHighlight selected={props.value === context.value}>
+        {children}
+      </LensHighlight>
+    </ToggleGroupPrimitive.Item>
   )
 }
 

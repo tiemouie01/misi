@@ -9,7 +9,7 @@ import type { ComponentProps } from 'react'
 /** The water bar's right edge: a still curved meniscus matching the bar height. */
 const WATER_EDGE = 'M0 0 H5 Q10 5 5 10 T5 20 H0 Z'
 
-/** `water` draws the fill as water: a glint along the top and a wavy edge.
+/** A glass tube of water. `water` draws the fill as water: a glint along the top and a wavy edge.
  * Its colour is `--water` (lagoon unless the caller sets it). */
 function Progress({
   className,
@@ -35,6 +35,8 @@ function Progress({
       max={max}
       className={cn(
         'relative h-2 w-full overflow-hidden rounded-full bg-(--line)',
+        // The tube's glass, over the water: lit along the top, shaded below.
+        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-linear-to-b after:from-white/35 after:via-transparent after:via-55% after:to-[#06221e]/20 after:shadow-[inset_0_1px_2px_rgba(6,34,30,0.28),inset_0_-1px_0_rgba(255,255,255,0.22)] after:content-['']",
         water && 'h-3.5 [--water:var(--lagoon)]',
         className,
       )}

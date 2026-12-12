@@ -1,5 +1,8 @@
 import { actualSplit, splitOf } from '../../../shared/spending-split'
 
+import { cn } from '#/lib/utils'
+import { TUBE } from './tube'
+
 import type { SplitKey } from '../../../shared/spending-split'
 import type { BudgetCycle } from './types'
 
@@ -86,7 +89,7 @@ export function SpendingSplit({
                 aria-label={`${LABELS[part.key]}: ${part.percent}% so far${
                   planShare === undefined ? '' : `, ${planShare}% planned`
                 }`}
-                className="relative h-2 rounded-full bg-(--line)"
+                className={cn(TUBE, 'h-2.5')}
               >
                 <span
                   className="absolute inset-y-0 left-0 rounded-full bg-lagoon transition-[width] duration-300"
@@ -95,7 +98,7 @@ export function SpendingSplit({
                 {planShare === undefined ? null : (
                   <span
                     aria-hidden
-                    className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-sea-ink"
+                    className="absolute -inset-y-1 z-10 w-0.5 -translate-x-1/2 rounded-full bg-sea-ink"
                     style={{ left: `${planShare}%` }}
                   />
                 )}

@@ -2,13 +2,14 @@ import { convexQuery } from '@convex-dev/react-query'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useMutation } from 'convex/react'
-import { Plus, Search } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Plus, Search, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
 import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { AppProviders } from '#/components/app/app-providers'
+import { Bead } from '#/components/debts/glass-list'
 import { DebtRow } from '#/components/debts/list/debt-row'
 import { DebtsSummary } from '#/components/debts/list/debts-summary'
 import { Button } from '#/components/ui/button'
@@ -62,6 +63,7 @@ function DebtsPage() {
   const [opening, setOpening] = useState('')
 
   const debts = rows.map(mapDebt)
+  const archivedCount = debts.filter((debt) => debt.archived).length
   const visible = useMemo(() => {
     const filtered = debts.filter((debt) =>
       showArchived ? debt.archived : !debt.archived,
@@ -114,15 +116,10 @@ function DebtsPage() {
   return (
     <AppProviders>
       <main className="page-wrap py-6 sm:py-8">
-        <header className="flex items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-sm text-sea-ink-soft">
-              Money you owe and money owed to you
-            </p>
-            <h1 className="font-display mt-1 text-[1.75rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
-              Debts
-            </h1>
-          </div>
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-[1.75rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
+            Debts
+          </h1>
           <div className="flex items-center gap-2.5">
             <CurrencyToggle />
             <Button
@@ -143,10 +140,8 @@ function DebtsPage() {
         </div>
 
         <Card variant="panel" className="mt-4 gap-0 p-4 sm:mt-6 sm:p-5">
-          <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-bold text-sea-ink">
-              {showArchived ? 'Archived debts' : 'Your debts'}
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+            <h2 className="text-lg font-bold text-sea-ink">Your debts</h2>
             <ToggleGroup
               type="single"
               value={showArchived ? 'archived' : 'open'}
@@ -155,32 +150,56 @@ function DebtsPage() {
               }}
               aria-label="Which debts to show"
             >
-              <ToggleGroupItem value="open">Open</ToggleGroupItem>
-              <ToggleGroupItem value="archived">Archived</ToggleGroupItem>
+              <ToggleGroupItem value="open">
+                Open · {debts.length - archivedCount}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="archived">
+                Archived · {archivedCount}
+              </ToggleGroupItem>
             </ToggleGroup>
           </div>
 
           <div className="relative mt-3">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-sea-ink-soft" />
             <Input
+              type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by name"
-              className="h-11 rounded-xl pl-9"
+              className="h-11 rounded-full pl-10"
               aria-label="Search debts"
             />
           </div>
 
           {visible.length === 0 ? (
-            <p className="px-3 py-10 text-center text-sm text-sea-ink-soft">
-              {showArchived
-                ? 'No archived debts.'
-                : query
-                  ? 'No debts match that name.'
-                  : 'No debts yet. Tap Add debt to write one down.'}
-            </p>
+            <div
+              className="flex flex-col items-center gap-2 px-3 py-10 text-center"
+              role="status"
+            >
+              <Bead color="var(--lagoon)" className="size-12">
+                {query.trim() ? (
+                  <Search className="size-5" />
+                ) : (
+                  <Users className="size-5" />
+                )}
+              </Bead>
+              <p className="font-semibold">
+                {query.trim()
+                  ? 'No matching debts'
+                  : showArchived
+                    ? 'No archived debts'
+                    : 'No open debts'}
+              </p>
+              <p className="text-sm text-sea-ink-soft">
+                {query.trim()
+                  ? 'Try a different name.'
+                  : showArchived
+                    ? 'Debts you archive will appear here.'
+                    : 'Use Add debt to track a balance.'}
+              </p>
+            </div>
           ) : (
-            <ul className="mt-2 divide-y divide-(--line)">
+            <ul className="mt-3 space-y-2">
               {visible.map((debt) => (
                 <DebtRow
                   key={debt.id}
@@ -198,7 +217,7 @@ function DebtsPage() {
           <DialogHeader>
             <DialogTitle>Add a debt</DialogTitle>
             <DialogDescription>
-              One person or loan at a time. Start with what is already owed.
+              Enter the current balance for one person or loan.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -214,31 +233,34 @@ function DebtsPage() {
             </div>
             <fieldset>
               <legend className="field-label mb-2">Who owes?</legend>
-              <div className="flex gap-2">
-                {(
-                  [
-                    ['you_owe', 'You owe'],
-                    ['owed_to_you', 'Owed to you'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <Button
-                    key={value}
-                    type="button"
-                    variant="chip"
-                    size="chip"
-                    aria-pressed={direction === value}
-                    onClick={() => setDirection(value)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
+              <ToggleGroup
+                type="single"
+                className="w-full"
+                value={direction}
+                aria-label="Who owes?"
+                onValueChange={(value) => {
+                  if (value === 'you_owe' || value === 'owed_to_you')
+                    setDirection(value)
+                }}
+              >
+                <ToggleGroupItem value="you_owe" className="h-11 flex-1 px-2">
+                  <ArrowUpRight />
+                  You owe
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="owed_to_you"
+                  className="h-11 flex-1 px-2"
+                >
+                  <ArrowDownLeft />
+                  Owed to you
+                </ToggleGroupItem>
+              </ToggleGroup>
             </fieldset>
             <div>
-              <Label htmlFor="debt-opening">Already owed</Label>
+              <Label htmlFor="debt-opening">Opening balance</Label>
               <Input
                 id="debt-opening"
-                className="mt-2"
+                className="mt-2 h-14 text-xl font-bold tabular-nums md:text-xl"
                 inputMode="decimal"
                 value={opening}
                 onChange={(event) =>
@@ -247,7 +269,7 @@ function DebtsPage() {
                 placeholder="0"
               />
               <p className="mt-1.5 text-xs text-sea-ink-soft">
-                Does not move any account. Use this for money already owed.
+                This amount won’t change any account balance.
               </p>
             </div>
             {error && (

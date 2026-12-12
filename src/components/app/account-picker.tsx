@@ -1,3 +1,5 @@
+import { Check } from 'lucide-react'
+
 import { Button } from '#/components/ui/button'
 import { isSpendableAccount } from '#/lib/app-data'
 import { cn } from '#/lib/utils'
@@ -41,6 +43,9 @@ export function AccountPicker({
             className="max-w-full"
             onClick={() => onSelect(account.id)}
           >
+            {selected === account.id && (
+              <Check className="size-3.5" aria-hidden />
+            )}
             <span className="truncate">{account.name}</span>
           </Button>
         ))}

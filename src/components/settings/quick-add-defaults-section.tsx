@@ -80,13 +80,13 @@ export function QuickAddDefaultsSection() {
       icon={Zap}
       description="The accounts quick-add starts on. You can still switch accounts on each entry."
     >
-      <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         {FIELDS.map(({ field, resolved: key, label, fallback }) => {
           const value = resolved[key]
           const id = `settings-${field}`
           const unset = !isActive(settings[field])
           return (
-            <div key={field}>
+            <div key={field} className="min-w-0">
               <Label htmlFor={id}>{label}</Label>
               <Select
                 value={value}
@@ -127,7 +127,7 @@ export function QuickAddDefaultsSection() {
           resolved.transferFrom === resolved.transferTo && (
             <p
               role="status"
-              className="rounded-2xl bg-coral/10 px-4 py-3 text-sm font-semibold text-coral-deep"
+              className="rounded-2xl sm:col-span-3 bg-coral/10 px-4 py-3 text-sm font-semibold text-coral-deep"
             >
               Transfers start with the same account on both sides. Pick a
               different one for "Transfers to".

@@ -29,12 +29,12 @@ export function MisiMark({ strokeWidth = 3, ...props }: MisiMarkProps) {
   )
 }
 
-/** The logomark on a translucent tile, for headers on the teal ground. */
+/** The logomark on a bead of glass, for headers on the teal ground. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-xl bg-white/14 text-sea-ink dark:bg-lagoon-deep/12',
+        'grid size-9 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/14 text-sea-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] dark:border-lagoon-deep/20 dark:bg-lagoon-deep/12',
         className,
       )}
     >

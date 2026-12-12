@@ -1,9 +1,16 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, CircleCheck, TriangleAlert } from 'lucide-react'
+import {
+  CalendarDays,
+  ChevronRight,
+  CircleCheck,
+  Landmark,
+  TriangleAlert,
+} from 'lucide-react'
 import { useState } from 'react'
 
+import { GlassTile } from '#/components/app/home-glass'
 import { SpendingSheet } from '#/components/app/spending-sheet'
-import { Card } from '#/components/ui/card'
+import { Button } from '#/components/ui/button'
 import { Progress } from '#/components/ui/progress'
 import { formatK, formatKCompact } from '#/lib/app-data'
 import { cn } from '#/lib/utils'
@@ -51,23 +58,8 @@ function PaceChip({
   if (pace === 'none') return null
   const warn = pace === 'fast' || pace === 'over'
   const Icon = warn ? TriangleAlert : CircleCheck
-  const Chip = onOpen ? 'button' : 'span'
-  return (
-    <Chip
-      {...(onOpen
-        ? {
-            type: 'button' as const,
-            onClick: onOpen,
-            'aria-haspopup': 'dialog' as const,
-          }
-        : {})}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink',
-        pace === 'over' ? 'bg-coral/30' : warn ? 'bg-sun/30' : 'bg-lagoon/22',
-        onOpen &&
-          'transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-lagoon/55 focus-visible:outline-none',
-      )}
-    >
+  const content = (
+    <>
       <Icon
         className={cn(
           'size-3.5',
@@ -76,10 +68,31 @@ function PaceChip({
         strokeWidth={2.4}
       />
       {PACE_COPY[pace]}
-      {onOpen ? (
-        <ChevronRight className="-mr-1 size-3.5 opacity-70" strokeWidth={2.4} />
-      ) : null}
-    </Chip>
+    </>
+  )
+  if (!onOpen) {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink',
+          pace === 'over' ? 'bg-coral/30' : warn ? 'bg-sun/30' : 'bg-lagoon/22',
+        )}
+      >
+        {content}
+      </span>
+    )
+  }
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      aria-haspopup="dialog"
+      onClick={onOpen}
+    >
+      {content}
+      <ChevronRight className="-mr-1 size-3.5 opacity-70" strokeWidth={2.4} />
+    </Button>
   )
 }
 
@@ -166,18 +179,26 @@ export function SummaryTiles({
   const openChart = spend && hasPlan ? () => setChartOpen(true) : undefined
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-      {/* The main number sits straight on the app's teal ground, not in a
-          card, so it reads first. */}
-      <section className="col-span-2 flex flex-col justify-center gap-3 py-1 xl:col-span-1 xl:pr-4">
-        <h2 className="text-[0.95rem] font-semibold text-sea-ink-soft">
-          Left to spend until payday, {paydayLabel}
-        </h2>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-2 xl:gap-x-6">
+      {/* The main number, on the biggest pane, over a tube of water. */}
+      <GlassTile className="@container col-span-2 justify-center gap-4 p-5 sm:gap-5 sm:p-8 xl:col-span-1 xl:row-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-semibold tracking-tight text-sea-ink sm:text-xl">
+            Left to spend
+          </h2>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--chip-line) bg-white/8 px-3 py-1 text-xs font-semibold text-sea-ink-soft sm:text-sm">
+            <CalendarDays aria-hidden className="size-4 text-lagoon-deep" />
+            Payday {paydayLabel}
+          </span>
+        </div>
         {hasPlan ? (
           <>
-            <p className="text-[2.75rem] leading-none font-extrabold tracking-tight sm:text-6xl">
-              {money(spendingLeft)}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="text-[clamp(1.75rem,13cqi,4.5rem)] leading-none font-extrabold tracking-[-0.045em] wrap-anywhere tabular-nums">
+                {money(spendingLeft)}
+              </p>
+              <PaceChip pace={pace} onOpen={openChart} />
+            </div>
             {/* Water that drains as money is spent. */}
             <Progress
               variant="water"
@@ -185,20 +206,24 @@ export function SummaryTiles({
               max={spendingLimit}
               aria-label="Money left of this month's plan"
               className={cn(
-                'bg-white/16 dark:bg-lagoon-deep/12',
+                'h-4 bg-black/25 shadow-[inset_0_2px_5px_rgba(0,0,0,0.3),0_1px_0_rgba(255,255,255,0.16)] sm:h-5',
                 pace === 'fast' && '[--water:var(--sun)]',
               )}
             />
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className="text-sm text-sea-ink-soft tabular-nums">
-                {money(totalSpent)} spent · Plan: {money(spendingLimit)}
-              </p>
-              <PaceChip pace={pace} onOpen={openChart} />
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-sea-ink-soft tabular-nums">
+              <span>
+                <strong className="text-sea-ink">{money(totalSpent)}</strong>{' '}
+                spent
+              </span>
+              <span>
+                Plan{' '}
+                <strong className="text-sea-ink">{money(spendingLimit)}</strong>
+              </span>
             </div>
           </>
         ) : (
           <>
-            <p className="text-[2.75rem] leading-none font-extrabold tracking-tight sm:text-6xl">
+            <p className="text-[clamp(1.75rem,13cqi,4.5rem)] leading-none font-extrabold tracking-[-0.045em] wrap-anywhere tabular-nums">
               {money(0)}
             </p>
             <p className="text-sm text-sea-ink-soft">
@@ -212,56 +237,57 @@ export function SummaryTiles({
             </p>
           </>
         )}
-      </section>
+      </GlassTile>
 
-      <Card
-        variant="panel"
+      <GlassTile
         className={cn(
-          '@container relative gap-1.5 p-4 sm:gap-2 sm:p-5',
-          openChart && 'transition hover:brightness-[0.98]',
+          '@container relative gap-1.5 p-4 sm:p-5 xl:justify-center',
+          openChart && 'transition-[filter] hover:brightness-110',
         )}
       >
         <h2 className="pr-5 text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
-          You can spend about
+          Daily estimate
         </h2>
         {openChart ? (
           // The whole tile is the target; the chevron says it opens something.
-          <button
+          <Button
+            variant="ghost"
             type="button"
             aria-haspopup="dialog"
             aria-label="See this cycle's spending"
             onClick={openChart}
-            className="absolute inset-0 rounded-[inherit] focus-visible:ring-2 focus-visible:ring-lagoon/55 focus-visible:outline-none"
+            className="absolute inset-0 z-10 h-full w-full rounded-[inherit] hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-lagoon"
           >
             <ChevronRight
               aria-hidden
               className="absolute top-4 right-3.5 size-4 text-sea-ink-soft sm:top-5 sm:right-4"
             />
-          </button>
+          </Button>
         ) : null}
-        <p className="text-[clamp(1.125rem,15cqi,1.5rem)] leading-tight font-extrabold sm:text-[clamp(1.5rem,15cqi,2rem)]">
-          <CompactMoney value={perDay} formatMoney={formatMoney} />{' '}
-          <span className="text-sm font-bold text-sea-ink-soft sm:text-base">
-            a day
-          </span>
+        <p className="text-[clamp(1.125rem,15cqi,1.5rem)] leading-tight font-extrabold tracking-tight wrap-anywhere tabular-nums sm:text-[clamp(1.5rem,15cqi,2rem)]">
+          <CompactMoney value={perDay} formatMoney={formatMoney} />
         </p>
         <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">
           {daysRemaining > 1
-            ? `for the next ${daysRemaining} days`
+            ? `${daysRemaining} days left`
             : daysRemaining === 1
-              ? 'for the last day'
+              ? '1 day left'
               : 'Payday is today'}
         </p>
-      </Card>
+      </GlassTile>
 
-      <Card variant="panel" className="@container gap-1.5 p-4 sm:gap-2 sm:p-5">
+      <GlassTile className="@container relative gap-1.5 p-4 sm:p-5 xl:justify-center">
         <h2 className="text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
           Net worth
+          <Landmark
+            aria-hidden
+            className="absolute top-5 right-5 hidden size-4 text-lagoon-deep @3xs:block"
+          />
         </h2>
         <p
           className={cn(
-            'text-[clamp(1.125rem,15cqi,1.5rem)] leading-tight font-extrabold sm:text-[clamp(1.5rem,15cqi,2rem)]',
-            netWorth < 0 && 'text-coral-deep',
+            'text-[clamp(1.125rem,15cqi,1.5rem)] leading-tight font-extrabold tracking-tight wrap-anywhere tabular-nums sm:text-[clamp(1.5rem,15cqi,2rem)]',
+            netWorth < 0 && 'text-[color-mix(in_oklab,var(--coral),white_45%)]',
           )}
         >
           <CompactMoney value={netWorth} formatMoney={formatMoney} />
@@ -275,7 +301,7 @@ export function SummaryTiles({
             formatMoney,
           })}
         </p>
-      </Card>
+      </GlassTile>
 
       {spend && hasPlan ? (
         <SpendingSheet

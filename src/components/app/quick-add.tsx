@@ -9,6 +9,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { AccountPicker } from '#/components/app/account-picker'
 import { CategoryPicker } from '#/components/app/category-picker'
+import { GlassLens } from '#/components/liquid-glass/glass-lens'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Calendar } from '#/components/ui/calendar'
@@ -27,6 +28,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#/components/ui/popover'
+import { LensHighlight, lensItemClassName } from '#/components/ui/toggle'
 import {
   currencyToMwk,
   formatK,
@@ -139,9 +141,15 @@ const KEYPAD_KEYS = [
 
 const OPERATOR_KEYS = new Set(['/', '*', '-', '+'])
 
-// Borderless soft-teal keys so the pad sits quietly on the framed sheet.
-const KEYPAD_KEY_CLASS =
-  'h-auto min-w-0 rounded-2xl bg-lagoon-deep/8 px-0 py-3.5 text-lg font-semibold text-sea-ink hover:bg-lagoon-deep/14 active:scale-95'
+// Glass keys drawn in CSS: real glass on all sixteen would slow the sheet down.
+// A light rim keeps the number keys distinct from the tinted operators.
+const GLASS_KEY_CLASS =
+  'border border-(--line) bg-(--chip-bg) text-sea-ink shadow-[inset_0_1px_0_var(--inset-glint),0_2px_4px_var(--well-shade)] hover:border-lagoon-deep/40 hover:bg-(--link-bg-hover) hover:text-sea-ink active:scale-[0.96] active:bg-lagoon/20'
+
+const KEYPAD_KEY_CLASS = cn(
+  GLASS_KEY_CLASS,
+  'h-[clamp(2.75rem,6dvh,3.25rem)] min-w-0 touch-manipulation rounded-2xl px-0 text-xl font-semibold',
+)
 
 const KEY_LABELS: Partial<Record<string, { symbol: string; name: string }>> = {
   '.': { symbol: '.', name: 'Decimal point' },
@@ -206,8 +214,8 @@ function TransactionDatePicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          className="h-10 w-[9.25rem] max-w-full shrink justify-start rounded-xl px-3 font-semibold shadow-sm"
+          variant="ghost"
+          className="h-10 w-[9.25rem] max-w-full shrink justify-start glass-well rounded-xl border px-3 font-semibold text-sea-ink"
           aria-label="Transaction date"
         >
           <CalendarIcon className="size-4 shrink-0 text-lagoon-deep" />
@@ -227,6 +235,59 @@ function TransactionDatePicker({
         />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Looks like a `ToggleGroup`, as plain pressed buttons. */
+function ModeSwitch({
+  modes,
+  mode,
+  onSelect,
+}: {
+  modes: TxnType[]
+  mode: TxnType
+  onSelect: (mode: TxnType) => void
+}) {
+  // The lens measures the page as it mounts, which would hold up the sheet.
+  const [lens, setLens] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLens(true), 400)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return (
+    <div
+      data-glass-host=""
+      className={cn(
+        'relative isolate mr-10 grid h-11 min-w-0 gap-0.5 rounded-full bg-(--track) p-1 sm:h-10',
+        modes.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
+      )}
+    >
+      {lens && <GlassLens value={mode} />}
+      {modes.map((type) => (
+        <Button
+          key={type}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={mode === type}
+          data-state={mode === type ? 'on' : 'off'}
+          className={cn(
+            lensItemClassName,
+            'h-full w-full min-w-0 px-1 text-[0.6875rem] font-bold hover:bg-transparent data-[state=on]:hover:text-(--lens-ink) min-[360px]:text-xs sm:px-1.5',
+          )}
+          onClick={() => onSelect(type)}
+        >
+          <LensHighlight selected={mode === type}>
+            <span className="truncate">
+              {type === 'claim'
+                ? 'Debt'
+                : `${type[0].toUpperCase()}${type.slice(1)}`}
+            </span>
+          </LensHighlight>
+        </Button>
+      ))}
+    </div>
   )
 }
 
@@ -290,8 +351,11 @@ function RecentChips({
           <Button
             key={oneTapRecentKey(recent)}
             type="button"
-            variant="secondary"
-            className="h-auto min-h-10 max-w-full px-3.5 py-2 font-semibold sm:min-h-0"
+            variant="ghost"
+            className={cn(
+              GLASS_KEY_CLASS,
+              'h-auto min-h-10 max-w-full px-3.5 py-2 font-semibold sm:min-h-0',
+            )}
             onClick={() => onSelect(recent)}
           >
             <Icon className="size-4" style={{ color: category.color }} />
@@ -804,14 +868,23 @@ export function QuickAddSheet({
     })
   }
 
+  const dialogRef = useRef<HTMLDivElement>(null)
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target
+    // Nested pickers are portalled outside this sheet. Enter there should
+    // select a category or date without also saving the transaction.
     if (
-      target instanceof Element &&
-      target.closest('[data-slot="popover-content"], [data-slot="calendar"]')
-    ) {
+      event.defaultPrevented ||
+      !(target instanceof Node) ||
+      !dialogRef.current?.contains(target)
+    )
       return
-    }
+    if (
+      event.key === 'Enter' &&
+      target instanceof Element &&
+      target.closest('button')
+    )
+      return
     const inField =
       target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement
@@ -896,7 +969,9 @@ export function QuickAddSheet({
       new Date(occurredAt).toDateString() !== new Date().toDateString() &&
       formatTransactionDate(occurredAt),
     note.trim() && 'Note',
-  ].filter((part): part is string => typeof part === 'string')
+  ].filter(
+    (part): part is string => typeof part === 'string' && part.length > 0,
+  )
   const [showDetails, setShowDetails] = useState(
     () => isEditing && detailSummary.length > 0,
   )
@@ -952,7 +1027,18 @@ export function QuickAddSheet({
         if (!nextOpen) onClose()
       }}
     >
-      <DialogContent sheet className="gap-0 overflow-x-hidden sm:max-w-md">
+      <DialogContent
+        ref={dialogRef}
+        onOpenAutoFocus={(event) => {
+          // Start on the sheet so digits and Enter work immediately. Tab
+          // then moves to the mode switch and its native button actions.
+          event.preventDefault()
+          dialogRef.current?.focus({ preventScroll: true })
+        }}
+        sheet
+        className="sm:max-w-md md:max-w-[46rem]"
+        bodyClassName="isolate scroll-pt-20 scroll-pb-24 gap-0 overflow-x-hidden pt-0"
+      >
         <DialogTitle className="sr-only">
           {isAutoSave
             ? 'Edit auto-save'
@@ -967,421 +1053,417 @@ export function QuickAddSheet({
               ? 'Update the transaction details.'
               : 'Enter an amount and optional transaction details.'}
         </DialogDescription>
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-(--line) sm:hidden" />
-        {isAutoSave ? (
-          <p className="mr-11 text-lg leading-tight font-bold text-sea-ink">
-            Auto-save → Savings
-          </p>
-        ) : isEditing && initial.mode === 'claim' ? (
-          <p className="mr-11 text-lg leading-tight font-bold text-sea-ink">
-            {claimActionLabel(claimAction, adjustPolarity)}
-          </p>
-        ) : (
-          <div
-            className={`mr-11 grid h-13 min-w-0 gap-0.5 rounded-full border border-(--chip-line) bg-(--chip-bg) p-1 sm:mr-11 sm:h-10 sm:gap-1 ${
-              isEditing ? 'grid-cols-3' : 'grid-cols-4'
-            }`}
-          >
-            {(isEditing
-              ? (['expense', 'income', 'transfer'] as const)
-              : (['expense', 'income', 'transfer', 'claim'] as const)
-            ).map((type) => (
-              <Button
-                key={type}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={mode === type}
-                className="h-full min-w-0 w-full rounded-full px-1 text-[0.6875rem] text-sea-ink-soft min-[360px]:text-xs sm:px-1.5 shadow-none hover:text-sea-ink aria-pressed:bg-lagoon-deep/15 aria-pressed:font-bold aria-pressed:text-lagoon-deep aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-lagoon-deep/35"
-                onClick={() => switchMode(type)}
-              >
-                <span className="truncate">
-                  {type === 'claim'
-                    ? 'Debt'
-                    : `${type[0].toUpperCase()}${type.slice(1)}`}
-                </span>
-              </Button>
-            ))}
-          </div>
-        )}
-        <div className="mt-5 min-w-0 text-center">
-          <p className="field-label">Amount ({amountCurrency})</p>
-          <p
-            aria-live="polite"
-            aria-atomic="true"
-            className={`mt-1 max-w-full font-extrabold tracking-tight tabular-nums ${isExpression ? 'text-2xl leading-tight break-words' : 'truncate text-[2.6rem]'} ${digits ? 'text-sea-ink' : 'text-sea-ink-soft/50'}`}
-          >
-            {amountDisplay}
-          </p>
-          {isExpression && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={!amountIsValid}
-              className={`mt-1 text-lg font-bold tabular-nums disabled:opacity-100 ${amountIsValid ? 'text-lagoon-deep' : 'text-coral-deep'}`}
-              onClick={commitExpression}
-            >
-              {expressionPreview}
-            </Button>
-          )}
-          {mode === 'transfer' &&
-          fromAccount &&
-          toAccount &&
-          fromAccount.currency !== toAccount.currency &&
-          conversionRate > 0 &&
-          amountMwk > 0 ? (
-            <p className="mt-2 text-sm text-sea-ink-soft">
-              {formatTransferLeg(fromAccount, amountMwk, conversionRate, '−')}
-              {' → '}
-              {formatTransferLeg(toAccount, amountMwk, conversionRate, '+')}
-              <span className="mt-0.5 block text-xs">
-                at K{conversionRate.toLocaleString('en-US')}/$
-              </span>
+        <div className="glass-dock sticky top-0 z-10 -mx-(--dialog-p) border-b border-(--line) px-(--dialog-p) py-2.5 sm:py-4">
+          {isAutoSave || (isEditing && initial.mode === 'claim') ? (
+            <p className="mr-11 flex min-h-11 items-center text-lg leading-tight font-bold text-sea-ink sm:min-h-10">
+              {isAutoSave
+                ? 'Auto-save → Savings'
+                : claimActionLabel(claimAction, adjustPolarity)}
             </p>
-          ) : null}
-          {initial.reconcile && (
-            <Badge variant="destructive" className="mt-1">
-              {reconcileNote}
-            </Badge>
-          )}
-        </div>
-        <div className="mt-4 grid min-w-0 grid-cols-4 gap-2">
-          {KEYPAD_KEYS.map((key) =>
-            key === 'backspace' ? (
-              <Button
-                key={key}
-                type="button"
-                aria-label="Delete digit (hold to clear)"
-                variant="ghost"
-                className={cn(KEYPAD_KEY_CLASS, 'select-none')}
-                onPointerDown={startBackspaceHold}
-                onPointerUp={cancelBackspaceHold}
-                onPointerLeave={cancelBackspaceHold}
-                onPointerCancel={cancelBackspaceHold}
-                onContextMenu={(event) => event.preventDefault()}
-                onClick={backspace}
-              >
-                <Delete className="size-5" />
-              </Button>
-            ) : (
-              <Button
-                key={key}
-                type="button"
-                variant="ghost"
-                aria-label={KEY_LABELS[key]?.name}
-                className={cn(
-                  KEYPAD_KEY_CLASS,
-                  OPERATOR_KEYS.has(key) &&
-                    'bg-lagoon-deep/16 text-lagoon-deep hover:bg-lagoon-deep/22',
-                )}
-                onClick={() => appendDigits(key)}
-              >
-                {KEY_LABELS[key]?.symbol ?? key}
-              </Button>
-            ),
-          )}
-        </div>
-        {!isAutoSave && mode === 'expense' && (
-          <>
-            {!isEditing && sheetRecents.length > 0 && (
-              <div className="mt-5 min-w-0">
-                <p className="field-label mb-2">One-tap recents</p>
-                <RecentChips
-                  recents={sheetRecents}
-                  categories={categories}
-                  accounts={accounts}
-                  usdRate={usdRate}
-                  onSelect={selectRecent}
-                />
-              </div>
-            )}
-            <div className="mt-5 min-w-0">
-              <p className="field-label mb-2">Category</p>
-              <CategoryPicker
-                categories={categories}
-                usage={categoryUsage}
-                value={categoryId}
-                onChange={setCategoryId}
-              />
-            </div>
-          </>
-        )}
-        {!isAutoSave && mode === 'transfer' && (
-          <>
-            <AccountPicker
-              label="From account"
-              accounts={pickerAccounts}
-              selected={accountId}
-              onSelect={selectAccount}
-              includeAll
-            />
-            <AccountPicker
-              label="To account"
-              accounts={pickerAccounts}
-              selected={toAccountId}
-              onSelect={setToAccountId}
-              includeAll
-            />
-          </>
-        )}
-        {!isAutoSave && mode !== 'transfer' && mode !== 'claim' && (
-          <AccountPicker
-            label={mode === 'income' ? 'Into account' : 'From account'}
-            accounts={pickerAccounts}
-            selected={accountId}
-            onSelect={selectAccount}
-            includeAll={mode === 'income'}
-          />
-        )}
-        {!isAutoSave && mode === 'claim' && (
-          <ClaimFields
-            debts={pickerDebts}
-            mwkAccounts={mwkAccounts}
-            debtId={debtId}
-            claimAction={claimAction}
-            adjustPolarity={adjustPolarity}
-            accountId={accountId}
-            fromSavings={fromSavings}
-            lockIdentity={isEditing}
-            nextRemaining={nextRemaining}
-            onDebtId={(id) => {
-              setDebtId(id)
-              const debt = debts.find((item) => item.id === id)
-              if (debt && !isEditing) {
-                setClaimAction(defaultClaimAction(debt.direction))
+          ) : (
+            <ModeSwitch
+              modes={
+                isEditing
+                  ? ['expense', 'income', 'transfer']
+                  : ['expense', 'income', 'transfer', 'claim']
               }
-            }}
-            onClaimAction={setClaimAction}
-            onAdjustPolarity={setAdjustPolarity}
-            onAccountId={setAccountId}
-            onFromSavings={setFromSavings}
-          />
-        )}
-        {!isAutoSave &&
-          mode === 'income' &&
-          (incomeSources.length > 0 || archivedIncomeSourceId) && (
-            <fieldset className="mt-5">
-              <legend className="field-label mb-2">Income source</legend>
-              <div className="flex min-w-0 flex-wrap gap-2">
+              mode={mode}
+              onSelect={switchMode}
+            />
+          )}
+        </div>
+        <div className="grid min-w-0 items-start md:grid-cols-2 md:gap-6">
+          <div className="min-w-0 md:top-20 md:[@media(min-height:42rem)]:sticky">
+            <div className="mt-3 flex min-h-24 min-w-0 flex-col items-center justify-center rounded-[20px] border border-white/15 bg-[radial-gradient(ellipse_at_top_right,#278e8999,transparent_75%),linear-gradient(140deg,#103d4a,#10504c)] px-3 py-3 text-center text-white shadow-[inset_0_1px_0_#ffffff26] md:mt-5 md:min-h-28">
+              <p className="text-sm font-semibold text-white/85">
+                Amount ({amountCurrency})
+              </p>
+              <p
+                aria-live="polite"
+                aria-atomic="true"
+                className={`mt-1 max-w-full font-bold leading-tight tracking-tight wrap-anywhere tabular-nums ${isExpression || amountDisplay.length > 13 ? 'text-2xl' : amountDisplay.length > 9 ? 'text-3xl' : 'text-[2.5rem]'} ${digits ? '' : 'text-white/60'}`}
+              >
+                {amountDisplay}
+              </p>
+              {isExpression && (
                 <Button
                   type="button"
-                  variant="chip"
-                  size="chip"
-                  aria-pressed={!sourceId}
-                  onClick={() => {
-                    // Start an unassigned income without retaining the source
-                    // description that was selected before this action.
-                    setPayee('')
-                    setSourceId('')
-                  }}
+                  variant="ghost"
+                  size="sm"
+                  disabled={!amountIsValid}
+                  className={`mt-1 text-lg font-bold tabular-nums hover:bg-white/10 hover:text-white disabled:opacity-100 ${amountIsValid ? 'text-[#b8efe5]' : 'text-[#ffc9b8]'}`}
+                  onClick={commitExpression}
                 >
-                  Unassigned
+                  {expressionPreview}
                 </Button>
-                {archivedIncomeSourceId && (
-                  <Button
-                    type="button"
-                    variant="chip"
-                    size="chip"
-                    disabled
-                    aria-pressed={sourceId === archivedIncomeSourceId}
-                    title="This source is archived and will remain linked unless you choose another source."
-                    className="max-w-full"
-                  >
-                    <span className="truncate">Archived source</span>
-                  </Button>
-                )}
-                {incomeSources.map((source) => (
-                  <Button
-                    key={source.id}
-                    type="button"
-                    variant="chip"
-                    size="chip"
-                    aria-pressed={sourceId === source.id}
-                    className="max-w-full"
-                    onClick={() => {
-                      const previous = incomeSources.find(
-                        (item) => item.id === sourceId,
-                      )
-                      setSourceId(source.id)
-                      if (
-                        !payee.trim() ||
-                        payee.trim().toLowerCase() ===
-                          previous?.name.toLowerCase()
-                      ) {
-                        setPayee(source.name)
-                      }
-                    }}
-                  >
-                    <span className="truncate">{source.name}</span>
-                  </Button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-        {!isAutoSave && mode === 'income' && !isEditing && proposesSave && (
-          <div className="mt-5 flex items-center gap-2.5 rounded-xl bg-palm/10 px-3.5 py-3">
-            <PiggyBank className="size-4 shrink-0 text-palm" />
-            <p className="text-[0.82rem] font-semibold text-sea-ink">
-              Auto-save {Math.round(autoSaveRate * 100)}% — Misi will propose{' '}
-              <span className="tabular-nums">
-                {formatK(Math.round(amountMwk * autoSaveRate))}
-              </span>{' '}
-              → Savings.
-            </p>
-          </div>
-        )}
-        {!isAutoSave && (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={detailsOpen}
-            aria-controls="quick-add-details"
-            className="group mt-4 h-11 w-full min-w-0 justify-between rounded-xl px-3 sm:h-10"
-            onClick={() => setShowDetails((current) => !current)}
-          >
-            <span className="shrink-0">More details</span>
-            <span className="flex min-w-0 items-center gap-1.5">
-              {!detailsOpen && detailSummary.length > 0 && (
-                <span className="truncate text-xs font-semibold">
-                  {detailSummary.join(' · ')}
-                </span>
               )}
-              <ChevronDown className="size-4 transition-transform group-aria-expanded:rotate-180" />
-            </span>
-          </Button>
-        )}
-        {detailsOpen && (
-          <div id="quick-add-details" className="min-w-0">
-            {!isAutoSave && mode === 'transfer' && (
-              <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl border border-(--line) px-4 py-3">
-                <div className="min-w-0">
-                  <Label
-                    htmlFor="quick-add-from-savings"
-                    className="font-bold text-sea-ink"
-                  >
-                    From savings
-                  </Label>
-                  {fromSavings && (
-                    <p className="mt-1 text-xs font-normal text-sea-ink-soft">
-                      Sweeps earmarked savings into the destination account.
-                    </p>
+              {mode === 'transfer' &&
+              fromAccount &&
+              toAccount &&
+              fromAccount.currency !== toAccount.currency &&
+              conversionRate > 0 &&
+              amountMwk > 0 ? (
+                <p className="mt-1 text-sm text-white/85">
+                  {formatTransferLeg(
+                    fromAccount,
+                    amountMwk,
+                    conversionRate,
+                    '−',
                   )}
+                  {' → '}
+                  {formatTransferLeg(toAccount, amountMwk, conversionRate, '+')}
+                  <span className="mt-0.5 block text-xs">
+                    at K{conversionRate.toLocaleString('en-US')}/$
+                  </span>
+                </p>
+              ) : null}
+              {initial.reconcile && (
+                <Badge variant="destructive" className="mt-1">
+                  {reconcileNote}
+                </Badge>
+              )}
+            </div>
+            <div className="mt-3 grid min-w-0 grid-cols-4 gap-2">
+              {KEYPAD_KEYS.map((key) =>
+                key === 'backspace' ? (
+                  <Button
+                    key={key}
+                    type="button"
+                    aria-label="Delete digit (hold to clear)"
+                    variant="ghost"
+                    className={cn(KEYPAD_KEY_CLASS, 'select-none')}
+                    onPointerDown={startBackspaceHold}
+                    onPointerUp={cancelBackspaceHold}
+                    onPointerLeave={cancelBackspaceHold}
+                    onPointerCancel={cancelBackspaceHold}
+                    onContextMenu={(event) => event.preventDefault()}
+                    onClick={backspace}
+                  >
+                    <Delete className="size-5" />
+                  </Button>
+                ) : (
+                  <Button
+                    key={key}
+                    type="button"
+                    variant="ghost"
+                    aria-label={KEY_LABELS[key]?.name}
+                    className={cn(
+                      KEYPAD_KEY_CLASS,
+                      OPERATOR_KEYS.has(key) &&
+                        'border-lagoon-deep/15 bg-lagoon/20 text-2xl text-lagoon-deep hover:bg-lagoon/30 hover:text-lagoon-deep active:bg-lagoon/40',
+                    )}
+                    onClick={() => appendDigits(key)}
+                  >
+                    {KEY_LABELS[key]?.symbol ?? key}
+                  </Button>
+                ),
+              )}
+            </div>
+          </div>
+          <div className="min-w-0">
+            {!isAutoSave && mode === 'expense' && (
+              <>
+                {!isEditing && sheetRecents.length > 0 && (
+                  <div className="mt-5 min-w-0">
+                    <p className="field-label mb-2">One-tap recents</p>
+                    <RecentChips
+                      recents={sheetRecents}
+                      categories={categories}
+                      accounts={accounts}
+                      usdRate={usdRate}
+                      onSelect={selectRecent}
+                    />
+                  </div>
+                )}
+                <div className="mt-5 min-w-0">
+                  <p className="field-label mb-2">Category</p>
+                  <CategoryPicker
+                    categories={categories}
+                    usage={categoryUsage}
+                    value={categoryId}
+                    onChange={setCategoryId}
+                  />
                 </div>
-                <Switch
-                  id="quick-add-from-savings"
-                  checked={fromSavings}
-                  onCheckedChange={setFromSavings}
+              </>
+            )}
+            {!isAutoSave && mode === 'transfer' && (
+              <>
+                <AccountPicker
+                  label="From account"
+                  accounts={pickerAccounts}
+                  selected={accountId}
+                  onSelect={selectAccount}
+                  includeAll
                 />
-              </div>
+                <AccountPicker
+                  label="To account"
+                  accounts={pickerAccounts}
+                  selected={toAccountId}
+                  onSelect={setToAccountId}
+                  includeAll
+                />
+              </>
             )}
             {!isAutoSave && mode !== 'transfer' && mode !== 'claim' && (
-              <div className="mt-5">
-                <Label htmlFor="quick-add-payee" className="mb-2">
-                  {mode === 'income' ? 'From' : 'Payee'}
-                </Label>
-                <Input
-                  id="quick-add-payee"
-                  className="px-4 py-2.5 font-semibold placeholder:font-normal"
-                  placeholder={
-                    mode === 'income' ? 'e.g. Salary' : 'e.g. Chipiku'
-                  }
-                  value={payee}
-                  onChange={(event) => setPayee(event.target.value)}
-                />
-              </div>
+              <AccountPicker
+                label={mode === 'income' ? 'Into account' : 'From account'}
+                accounts={pickerAccounts}
+                selected={accountId}
+                onSelect={selectAccount}
+                includeAll={mode === 'income'}
+              />
             )}
-            {!isAutoSave && mode === 'expense' && (
-              <div className="mt-4">
-                <Label htmlFor="quick-add-items" className="sr-only">
-                  Items
-                </Label>
-                <Input
-                  id="quick-add-items"
-                  className="px-4 py-2.5 font-semibold placeholder:font-normal"
-                  placeholder="Items — milk, bread… (optional)"
-                  value={items}
-                  onChange={(event) => setItems(event.target.value)}
-                />
-                <p className="mt-1.5 text-[0.72rem] text-sea-ink-soft italic">
-                  Items answer 'how much on milk?' later.
+            {!isAutoSave && mode === 'claim' && (
+              <ClaimFields
+                debts={pickerDebts}
+                mwkAccounts={mwkAccounts}
+                debtId={debtId}
+                claimAction={claimAction}
+                adjustPolarity={adjustPolarity}
+                accountId={accountId}
+                fromSavings={fromSavings}
+                lockIdentity={isEditing}
+                nextRemaining={nextRemaining}
+                onDebtId={(id) => {
+                  setDebtId(id)
+                  const debt = debts.find((item) => item.id === id)
+                  if (debt && !isEditing) {
+                    setClaimAction(defaultClaimAction(debt.direction))
+                  }
+                }}
+                onClaimAction={setClaimAction}
+                onAdjustPolarity={setAdjustPolarity}
+                onAccountId={setAccountId}
+                onFromSavings={setFromSavings}
+              />
+            )}
+            {!isAutoSave &&
+              mode === 'income' &&
+              (incomeSources.length > 0 || archivedIncomeSourceId) && (
+                <fieldset className="mt-5">
+                  <legend className="field-label mb-2">Income source</legend>
+                  <div className="flex min-w-0 flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="chip"
+                      size="chip"
+                      aria-pressed={!sourceId}
+                      onClick={() => {
+                        // Start an unassigned income without retaining the source
+                        // description that was selected before this action.
+                        setPayee('')
+                        setSourceId('')
+                      }}
+                    >
+                      Unassigned
+                    </Button>
+                    {archivedIncomeSourceId && (
+                      <Button
+                        type="button"
+                        variant="chip"
+                        size="chip"
+                        disabled
+                        aria-pressed={sourceId === archivedIncomeSourceId}
+                        title="This source is archived and will remain linked unless you choose another source."
+                        className="max-w-full"
+                      >
+                        <span className="truncate">Archived source</span>
+                      </Button>
+                    )}
+                    {incomeSources.map((source) => (
+                      <Button
+                        key={source.id}
+                        type="button"
+                        variant="chip"
+                        size="chip"
+                        aria-pressed={sourceId === source.id}
+                        className="max-w-full"
+                        onClick={() => {
+                          const previous = incomeSources.find(
+                            (item) => item.id === sourceId,
+                          )
+                          setSourceId(source.id)
+                          if (
+                            !payee.trim() ||
+                            payee.trim().toLowerCase() ===
+                              previous?.name.toLowerCase()
+                          ) {
+                            setPayee(source.name)
+                          }
+                        }}
+                      >
+                        <span className="truncate">{source.name}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+            {!isAutoSave && mode === 'income' && !isEditing && proposesSave && (
+              <div className="mt-5 flex items-center gap-2.5 rounded-xl bg-palm/10 px-3.5 py-3">
+                <PiggyBank className="size-4 shrink-0 text-palm" />
+                <p className="text-[0.82rem] font-semibold text-sea-ink">
+                  Auto-save {Math.round(autoSaveRate * 100)}% — Misi will
+                  propose{' '}
+                  <span className="tabular-nums">
+                    {formatK(Math.round(amountMwk * autoSaveRate))}
+                  </span>{' '}
+                  → Savings.
                 </p>
               </div>
             )}
-            {!isAutoSave && mode === 'expense' && (
-              <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl border border-(--line) px-4 py-3">
-                <div className="min-w-0">
-                  <Label
-                    htmlFor="quick-add-pay-from-savings"
-                    className="font-bold text-sea-ink"
-                  >
-                    Pay from savings
-                  </Label>
-                  {fromSavings && (
-                    <p className="mt-1 text-xs font-normal text-sea-ink-soft">
-                      Won't count against this cycle's budget. The savings
-                      envelope covers it.
-                    </p>
-                  )}
-                </div>
-                <Switch
-                  id="quick-add-pay-from-savings"
-                  checked={fromSavings}
-                  onCheckedChange={setFromSavings}
-                />
-              </div>
-            )}
-            {!isAutoSave && mode === 'expense' && !fromSavings && (
+            {!isAutoSave && (
               <Button
                 type="button"
-                variant="chip"
-                aria-pressed={excludeFromBudget}
-                className="mt-4 h-auto w-full min-w-0 justify-start whitespace-normal rounded-2xl px-4 py-3 text-left"
-                onClick={() => setExcludeFromBudget((current) => !current)}
+                variant="ghost"
+                aria-expanded={detailsOpen}
+                aria-controls="quick-add-details"
+                className="group mt-4 h-11 w-full min-w-0 justify-between rounded-xl px-3 sm:h-10"
+                onClick={() => setShowDetails((current) => !current)}
               >
-                <span
-                  aria-hidden="true"
-                  className="flex size-5 shrink-0 items-center justify-center rounded-md border border-(--line) bg-(--card-solid) text-xs font-black text-lagoon-deep"
-                >
-                  {excludeFromBudget ? '✓' : ''}
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-bold text-sea-ink">
-                    Exclude from spending plan
-                  </span>
-                  <span className="block text-xs font-normal text-sea-ink-soft">
-                    Keep the transaction in your records without counting it
-                    toward this cycle's budget.
-                  </span>
+                <span className="shrink-0">More details</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {!detailsOpen && detailSummary.length > 0 && (
+                    <span className="truncate text-xs font-semibold">
+                      {detailSummary.join(' · ')}
+                    </span>
+                  )}
+                  <ChevronDown className="size-4 transition-transform group-aria-expanded:rotate-180" />
                 </span>
               </Button>
             )}
-            <div className="mt-5 flex min-w-0 gap-2.5">
-              <TransactionDatePicker
-                occurredAt={occurredAt}
-                onChange={setOccurredAt}
-              />
-              <Label htmlFor="quick-add-note" className="sr-only">
-                Note
-              </Label>
-              <Input
-                id="quick-add-note"
-                className="min-w-0 flex-1 px-4 py-2.5 font-semibold placeholder:font-normal"
-                placeholder="Note (optional)"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </div>
+            {detailsOpen && (
+              <div id="quick-add-details" className="min-w-0">
+                {!isAutoSave && mode === 'transfer' && (
+                  <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl border border-(--line) px-4 py-3">
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="quick-add-from-savings"
+                        className="font-bold text-sea-ink"
+                      >
+                        From savings
+                      </Label>
+                      {fromSavings && (
+                        <p className="mt-1 text-xs font-normal text-sea-ink-soft">
+                          Sweeps earmarked savings into the destination account.
+                        </p>
+                      )}
+                    </div>
+                    <Switch
+                      id="quick-add-from-savings"
+                      checked={fromSavings}
+                      onCheckedChange={setFromSavings}
+                    />
+                  </div>
+                )}
+                {!isAutoSave && mode !== 'transfer' && mode !== 'claim' && (
+                  <div className="mt-5">
+                    <Label htmlFor="quick-add-payee" className="mb-2">
+                      {mode === 'income' ? 'From' : 'Payee'}
+                    </Label>
+                    <Input
+                      id="quick-add-payee"
+                      className="px-4 py-2.5 font-semibold placeholder:font-normal"
+                      placeholder={
+                        mode === 'income' ? 'e.g. Salary' : 'e.g. Chipiku'
+                      }
+                      value={payee}
+                      onChange={(event) => setPayee(event.target.value)}
+                    />
+                  </div>
+                )}
+                {!isAutoSave && mode === 'expense' && (
+                  <div className="mt-4">
+                    <Label htmlFor="quick-add-items" className="sr-only">
+                      Items
+                    </Label>
+                    <Input
+                      id="quick-add-items"
+                      className="px-4 py-2.5 font-semibold placeholder:font-normal"
+                      placeholder="Items — milk, bread… (optional)"
+                      value={items}
+                      onChange={(event) => setItems(event.target.value)}
+                    />
+                    <p className="mt-1.5 text-[0.72rem] text-sea-ink-soft italic">
+                      Items answer 'how much on milk?' later.
+                    </p>
+                  </div>
+                )}
+                {!isAutoSave && mode === 'expense' && (
+                  <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl border border-(--line) px-4 py-3">
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="quick-add-pay-from-savings"
+                        className="font-bold text-sea-ink"
+                      >
+                        Pay from savings
+                      </Label>
+                      {fromSavings && (
+                        <p className="mt-1 text-xs font-normal text-sea-ink-soft">
+                          Won't count against this cycle's budget. The savings
+                          envelope covers it.
+                        </p>
+                      )}
+                    </div>
+                    <Switch
+                      id="quick-add-pay-from-savings"
+                      checked={fromSavings}
+                      onCheckedChange={setFromSavings}
+                    />
+                  </div>
+                )}
+                {!isAutoSave && mode === 'expense' && !fromSavings && (
+                  <Button
+                    type="button"
+                    variant="chip"
+                    aria-pressed={excludeFromBudget}
+                    className="mt-4 h-auto w-full min-w-0 justify-start whitespace-normal rounded-2xl px-4 py-3 text-left"
+                    onClick={() => setExcludeFromBudget((current) => !current)}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex size-5 shrink-0 items-center justify-center rounded-md border border-(--line) bg-(--card-solid) text-xs font-black text-lagoon-deep"
+                    >
+                      {excludeFromBudget ? '✓' : ''}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-bold text-sea-ink">
+                        Exclude from spending plan
+                      </span>
+                      <span className="block text-xs font-normal text-sea-ink-soft">
+                        Keep the transaction in your records without counting it
+                        toward this cycle's budget.
+                      </span>
+                    </span>
+                  </Button>
+                )}
+                <div className="mt-5 flex min-w-0 gap-2.5">
+                  <TransactionDatePicker
+                    occurredAt={occurredAt}
+                    onChange={setOccurredAt}
+                  />
+                  <Label htmlFor="quick-add-note" className="sr-only">
+                    Note
+                  </Label>
+                  <Input
+                    id="quick-add-note"
+                    className="min-w-0 flex-1 px-4 py-2.5 font-semibold placeholder:font-normal"
+                    placeholder="Note (optional)"
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
         <DialogFooter
           sticky
-          className="mt-6 flex-col sm:flex-col sm:justify-start"
+          className="mt-5 flex-col sm:flex-col md:flex-row-reverse md:flex-wrap md:items-center md:justify-start"
         >
           {error && (
             <p
               role="alert"
-              className="rounded-xl bg-coral/8 px-4 py-3 text-sm font-semibold text-coral-deep"
+              className="w-full rounded-xl bg-coral/8 px-4 py-3 text-sm font-semibold text-coral-deep"
             >
               {error}
             </p>
@@ -1390,7 +1472,7 @@ export function QuickAddSheet({
             type="button"
             disabled={!canSave}
             size="lg"
-            className="h-auto w-full py-3.5 shadow-lg disabled:opacity-45"
+            className="h-auto w-full max-w-full px-4 py-3 text-balance whitespace-normal shadow-sm disabled:opacity-45 md:w-auto md:min-w-48"
             onClick={save}
           >
             {saveLabel}
@@ -1399,7 +1481,7 @@ export function QuickAddSheet({
             <Button
               type="button"
               variant="ghost"
-              className="h-auto w-full py-2.5 text-coral-deep hover:bg-coral/10 hover:text-coral-deep"
+              className="h-auto w-full py-2.5 text-coral-deep hover:bg-coral/10 hover:text-coral-deep md:mr-auto md:w-auto"
               onClick={onDelete}
             >
               <Trash2 className="size-4" />

@@ -1,4 +1,4 @@
-import { Check, LayoutGrid } from 'lucide-react'
+import { Check, LayoutGrid, Search } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '#/components/ui/button'
@@ -113,12 +113,18 @@ export function CategoryPicker({
             </DialogDescription>
           </DialogHeader>
           <form
+            className="relative"
             onSubmit={(event) => {
               event.preventDefault()
               if (matches.length > 0) pick(matches[0].key)
             }}
           >
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-sea-ink-soft"
+            />
             <Input
+              className="h-11 rounded-2xl pl-10"
               type="search"
               aria-label="Search categories"
               placeholder="Search categories"
@@ -184,13 +190,16 @@ function CategoryPill({
       className={cn(
         'max-w-full',
         grid &&
-          'h-auto min-h-10 justify-start rounded-2xl py-2 text-left whitespace-normal sm:h-auto sm:min-h-9',
+          'h-auto min-h-12 justify-start rounded-2xl py-2 text-left whitespace-normal sm:h-auto sm:min-h-11',
       )}
       onClick={onClick}
     >
       <Icon className="size-4" style={{ color: category.color }} />
       <span
-        className={cn('truncate', grid && 'min-w-0 flex-1 whitespace-normal')}
+        className={cn(
+          'truncate',
+          grid && 'min-w-0 flex-1 whitespace-normal wrap-anywhere',
+        )}
       >
         {category.name}
       </span>

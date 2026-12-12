@@ -1,5 +1,6 @@
 import { cva } from 'class-variance-authority'
 
+import { GlassPane } from '#/components/ui/glass-pane'
 import { cn } from '#/lib/utils'
 
 import type { VariantProps } from 'class-variance-authority'
@@ -13,8 +14,8 @@ const cardVariants = cva(
         default: 'border-(--line) bg-card shadow-sm',
         island: 'island-shell',
         subtle: 'border-(--chip-line) bg-(--chip-bg)',
-        /* Solid with a see-through frame; made for the app's teal ground. */
-        panel: 'app-card rounded-3xl',
+        /* Frosted glass; made for the app's teal ground. */
+        panel: 'app-card rounded-[28px]',
       },
     },
     defaultVariants: {
@@ -26,15 +27,30 @@ const cardVariants = cva(
 function Card({
   className,
   variant,
+  glass = false,
+  children,
   ...props
-}: ComponentProps<'div'> & VariantProps<typeof cardVariants>) {
+}: ComponentProps<'div'> &
+  VariantProps<typeof cardVariants> & {
+    /** Draws a `panel` as real liquid glass rather than its CSS look. Only for
+     * cards that stay under about 700px tall: the glass is a canvas this size. */
+    glass?: boolean
+  }) {
   return (
     <div
       data-slot="card"
       data-variant={variant}
-      className={cn(cardVariants({ variant }), className)}
+      data-glass-host={glass ? '' : undefined}
+      className={cn(
+        cardVariants({ variant }),
+        glass && 'glass-pane',
+        className,
+      )}
       {...props}
-    />
+    >
+      {glass && <GlassPane />}
+      {children}
+    </div>
   )
 }
 

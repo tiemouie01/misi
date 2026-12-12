@@ -2,8 +2,9 @@
 
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 
-import { buttonVariants } from '#/components/ui/button'
+import { Button } from '#/components/ui/button'
 import {
+  dialogBodyClassName,
   dialogOverlayClassName,
   dialogSurfaceClassName,
 } from '#/components/ui/dialog'
@@ -40,6 +41,7 @@ function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
+      data-glass-skip=""
       className={cn(dialogOverlayClassName, className)}
       {...props}
     />
@@ -48,6 +50,7 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   ...props
 }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
   return (
@@ -55,9 +58,14 @@ function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
+        data-glass-skip=""
         className={cn(dialogSurfaceClassName, 'sm:max-w-md', className)}
         {...props}
-      />
+      >
+        <div data-slot="alert-dialog-body" className={dialogBodyClassName}>
+          {children}
+        </div>
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }
@@ -66,7 +74,7 @@ function AlertDialogHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-dialog-header"
-      className={cn('flex flex-col gap-1.5 text-left', className)}
+      className={cn('flex flex-col gap-2 text-left', className)}
       {...props}
     />
   )
@@ -108,35 +116,32 @@ function AlertDialogDescription({
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
-      className={cn('text-sm text-sea-ink-soft', className)}
+      className={cn(
+        'text-sm leading-relaxed text-pretty text-sea-ink-soft',
+        className,
+      )}
       {...props}
     />
   )
 }
 
 function AlertDialogAction({
-  className,
   ...props
 }: ComponentProps<typeof AlertDialogPrimitive.Action>) {
   return (
-    <AlertDialogPrimitive.Action
-      data-slot="alert-dialog-action"
-      className={cn(buttonVariants(), className)}
-      {...props}
-    />
+    <Button asChild>
+      <AlertDialogPrimitive.Action data-slot="alert-dialog-action" {...props} />
+    </Button>
   )
 }
 
 function AlertDialogCancel({
-  className,
   ...props
 }: ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
   return (
-    <AlertDialogPrimitive.Cancel
-      data-slot="alert-dialog-cancel"
-      className={cn(buttonVariants({ variant: 'outline' }), className)}
-      {...props}
-    />
+    <Button asChild variant="outline">
+      <AlertDialogPrimitive.Cancel data-slot="alert-dialog-cancel" {...props} />
+    </Button>
   )
 }
 

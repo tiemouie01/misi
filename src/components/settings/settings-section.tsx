@@ -1,23 +1,31 @@
 import { useId } from 'react'
 
+import { Bead } from '#/components/debts/glass-list'
 import { Card } from '#/components/ui/card'
 import { cn } from '#/lib/utils'
 
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** The framed card every settings section sits in: an icon and title to scan
+/** A thin sheet of glass on a section's card. */
+export const sheetClassName =
+  'rounded-[20px] border border-(--chip-line) bg-(--chip-bg) shadow-[inset_0_1px_0_var(--inset-glint),0_2px_5px_var(--well-shade)]'
+
+/** The glass card every settings section sits in: an icon and title to scan
  * by, an optional one-line explanation, then the section's controls. */
 export function SettingsSection({
   title,
   icon: Icon,
   description,
+  glass = true,
   className,
   children,
 }: {
   title: string
   icon: LucideIcon
   description?: string
+  /** Real glass; turn it off for a section that can grow tall. */
+  glass?: boolean
   className?: string
   children?: ReactNode
 }) {
@@ -27,17 +35,18 @@ export function SettingsSection({
     <Card
       role="region"
       variant="panel"
+      glass={glass}
       aria-labelledby={titleId}
-      className={cn('min-w-0 gap-0 p-4 sm:p-5', className)}
+      className={cn('min-w-0 gap-0 p-4 sm:p-6', className)}
     >
-      <div className="flex items-start gap-3 px-1">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lagoon-deep/12 text-lagoon-deep">
+      <div className="flex items-center gap-3">
+        <Bead color="var(--lagoon)" className="text-lagoon-deep">
           <Icon className="size-[1.125rem]" />
-        </span>
-        <div className="min-w-0 flex-1 pt-1">
+        </Bead>
+        <div className="min-w-0 flex-1">
           <h2
             id={titleId}
-            className="text-lg leading-tight font-bold text-sea-ink"
+            className="font-display text-xl leading-tight font-bold tracking-tight text-sea-ink"
           >
             {title}
           </h2>
@@ -46,7 +55,9 @@ export function SettingsSection({
           ) : null}
         </div>
       </div>
-      {children ? <div className="mt-4 px-1">{children}</div> : null}
+      {children ? (
+        <div className="mt-4 border-t border-(--line) pt-4">{children}</div>
+      ) : null}
     </Card>
   )
 }

@@ -9,6 +9,7 @@ import { api } from '../../../convex/_generated/api'
 import { cycleSpend } from '../../../shared/cycle-spend'
 import { greeting } from '#/lib/greeting'
 import { AppProviders } from '#/components/app/app-providers'
+import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { DebtsCard } from '#/components/app/debts-card'
 import { HomeTrends } from '#/components/app/home-trends'
 import { MoneyCard } from '#/components/app/money-card'
@@ -17,7 +18,6 @@ import { SummaryTiles, spendingPace } from '#/components/app/summary-tiles'
 import { TodoCard } from '#/components/app/todo-card'
 import { TransactionsCard } from '#/components/app/transactions-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs'
-import { WaveDivider } from '#/components/water'
 import {
   accountMwkValue,
   canMutateTransaction,
@@ -39,6 +39,12 @@ import type { Category } from '#/lib/categories'
 const DAY_MS = 86_400_000
 
 const FEED_PAGE_SIZE = 50
+
+const HOME_VIEWS = [
+  { value: 'activity', label: 'Activity' },
+  { value: 'money', label: 'Money' },
+  { value: 'trends', label: 'Trends' },
+]
 
 const shortDateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -300,16 +306,19 @@ function AppDashboard({
 
   return (
     <main className="page-wrap py-6 sm:py-8">
-      <header>
-        <p className="text-sm text-sea-ink-soft">
-          {greetingDateFormat.format(new Date(now))}
-        </p>
-        <h1 className="font-display mt-1 text-[1.75rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
-          {greeting(hydrated ? new Date() : null, data.userName)}
-        </h1>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-sm font-semibold text-lagoon-deep">
+            {greetingDateFormat.format(new Date(now))}
+          </p>
+          <h1 className="font-display mt-1 text-[1.65rem] leading-tight font-bold tracking-tight text-sea-ink sm:text-4xl">
+            {greeting(hydrated ? new Date() : null, data.userName)}
+          </h1>
+        </div>
+        <CurrencyToggle />
       </header>
 
-      <div className="mt-5 sm:mt-6">
+      <div className="relative mt-5 sm:mt-6">
         <SummaryTiles
           spendingLeft={spendingLeft}
           spendingLimit={cycle.spendingLimit}
@@ -332,8 +341,6 @@ function AppDashboard({
         />
       </div>
 
-      <WaveDivider className="mt-3 sm:mt-4" />
-
       {/* One column until `xl`, where a switch picks activity or money; from
           there the switch hides, the activity list takes the wide left column
           and the rest stack on the right. The panels use `display: contents`
@@ -344,7 +351,7 @@ function AppDashboard({
       <Tabs
         value={mobileView}
         onValueChange={setMobileView}
-        className="mt-3 grid gap-4 sm:mt-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_auto_1fr] xl:items-start"
+        className="mt-6 grid gap-4 sm:mt-8 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_auto_1fr] xl:items-start"
       >
         <TodoCard
           className="xl:col-start-2"
@@ -357,15 +364,11 @@ function AppDashboard({
           aria-label="Home views"
           className="h-11 max-sm:w-full xl:hidden"
         >
-          <TabsTrigger value="activity" className="px-4">
-            Activity
-          </TabsTrigger>
-          <TabsTrigger value="money" className="px-4">
-            Money
-          </TabsTrigger>
-          <TabsTrigger value="trends" className="px-4">
-            Trends
-          </TabsTrigger>
+          {HOME_VIEWS.map(({ value, label }) => (
+            <TabsTrigger key={value} value={value} className="px-4">
+              {label}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent
           value="activity"
