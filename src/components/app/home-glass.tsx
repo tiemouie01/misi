@@ -6,11 +6,16 @@ import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
 
 /** Deep-water glass: clear enough to see the waves bend, dark enough for
  * white text. */
-const WATER_TINT = { tintColor: '#0b3a3d' }
-const TILE_GLASS: GlassOptics = { dark: WATER_TINT, saturation: 1.1 }
+const TILE_GLASS: GlassOptics = {
+  tintColor: '#07383c',
+  saturation: 1.2,
+  borderColor: '#d7fff9',
+  borderAlpha: 0.32,
+  light: 0.22,
+}
 /** The tile's look until the glass first draws, and without WebGL2. */
 const tileFallback: CSSProperties = {
-  background: 'var(--chip-bg)',
+  background: 'rgba(7, 56, 60, 0.56)',
   borderColor: 'var(--chip-line)',
   color: 'var(--sea-ink)',
 }
@@ -19,11 +24,11 @@ const tileFallback: CSSProperties = {
 export function GlassTile({ className, ...props }: ComponentProps<'div'>) {
   return (
     <GlassCard
-      tint={0.5}
+      tint={0.56}
       blur={2}
       optics={TILE_GLASS}
       style={tileFallback}
-      className={cn('flex flex-col', className)}
+      className={cn('flex min-w-0 flex-col', className)}
       {...props}
     />
   )

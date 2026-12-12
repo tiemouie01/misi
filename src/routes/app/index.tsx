@@ -9,6 +9,7 @@ import { api } from '../../../convex/_generated/api'
 import { cycleSpend } from '../../../shared/cycle-spend'
 import { greeting } from '#/lib/greeting'
 import { AppProviders } from '#/components/app/app-providers'
+import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { DebtsCard } from '#/components/app/debts-card'
 import { HomeTrends } from '#/components/app/home-trends'
 import { MoneyCard } from '#/components/app/money-card'
@@ -305,13 +306,16 @@ function AppDashboard({
 
   return (
     <main className="page-wrap py-6 sm:py-8">
-      <header>
-        <p className="text-sm text-sea-ink-soft">
-          {greetingDateFormat.format(new Date(now))}
-        </p>
-        <h1 className="font-display mt-1 text-[1.75rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
-          {greeting(hydrated ? new Date() : null, data.userName)}
-        </h1>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0 wrap-anywhere">
+          <p className="text-sm font-semibold text-lagoon-deep">
+            {greetingDateFormat.format(new Date(now))}
+          </p>
+          <h1 className="font-display mt-1 text-[1.65rem] leading-tight font-bold tracking-tight text-sea-ink sm:text-4xl">
+            {greeting(hydrated ? new Date() : null, data.userName)}
+          </h1>
+        </div>
+        <CurrencyToggle />
       </header>
 
       <div className="relative mt-5 sm:mt-6">

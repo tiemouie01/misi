@@ -30,7 +30,7 @@ export function DebtRow({
       <Link
         to="/app/debts/$debtId"
         params={{ debtId: debt.id }}
-        className="group flex min-w-0 flex-1 items-center gap-3 rounded-[inherit] px-3 py-3 no-underline outline-none focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid"
+        className="group flex min-w-0 flex-1 items-center gap-2 rounded-[inherit] p-3 sm:gap-4 sm:p-4 no-underline outline-none focus-visible:outline-2 focus-visible:outline-lagoon focus-visible:outline-solid"
       >
         <Bead
           color={
@@ -53,7 +53,7 @@ export function DebtRow({
         </span>
         <span
           className={cn(
-            'shrink-0 text-[1.05rem] font-extrabold tabular-nums',
+            'max-w-[48%] text-right text-base font-bold tabular-nums [overflow-wrap:anywhere] sm:text-lg',
             debt.archived
               ? 'text-sea-ink-soft'
               : youOwe

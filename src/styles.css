@@ -46,10 +46,11 @@
   --link-hover: #17565d;
   /* The signed-in app's background (the old hero card's teal) and the solid,
      framed cards that sit on it. */
-  --ground-a: #1f6e76;
-  --ground-b: #1d5138;
+  --ground-a: #125967;
+  --ground-b: #10483f;
   --card-solid: #ffffff;
-  --card-lift: 0 12px 32px rgba(6, 30, 28, 0.24);
+  --card-lift:
+    0 2px 5px rgb(6 30 28 / 7%), 0 16px 36px -12px rgb(6 30 28 / 24%);
   --frost: rgba(255, 255, 255, 0.92);
   --frost-line: rgba(255, 255, 255, 0.6);
   /* Where a dialog's pinned actions cover what scrolls under them. */
@@ -59,9 +60,9 @@
   --lens: #ffffff;
   --lens-ink: var(--sea-ink);
   /* Fields are wells pressed into the glass. */
-  --well: rgba(23, 58, 64, 0.05);
+  --well: rgb(250 255 254 / 70%);
   --well-line: rgba(23, 58, 64, 0.16);
-  --well-shade: rgba(6, 34, 30, 0.12);
+  --well-shade: rgb(6 34 30 / 7%);
   /* Dims the page behind dialogs and sheets, tinted like the ground. */
   --scrim: rgba(8, 38, 36, 0.5);
   /* Water on the ground (water.tsx): waves along the bottom. */
@@ -147,10 +148,10 @@
   --btn-b: #4ea87c;
   --btn-text: #06231d;
   --link-hover: #b8efe5;
-  --ground-a: #10302f;
-  --ground-b: #0b1f17;
+  --ground-a: #0d2931;
+  --ground-b: #081e1c;
   --card-solid: #132b2d;
-  --card-lift: 0 14px 36px rgba(0, 0, 0, 0.38);
+  --card-lift: 0 2px 6px rgb(0 0 0 / 14%), 0 18px 40px -14px rgb(0 0 0 / 42%);
   --frost: rgba(19, 43, 45, 0.9);
   --frost-line: rgba(141, 229, 219, 0.2);
   --track: rgba(141, 229, 219, 0.1);
@@ -415,8 +416,13 @@ body {
   /* Spans the whole page, so tall pages and full-page captures stay teal. On
      the element, not `::before`, so liquid glass can see it; the colour under
      the gradient is what the glass takes for its own. */
-  background: linear-gradient(160deg, var(--ground-a), var(--ground-b))
-    var(--ground-a);
+  background:
+    radial-gradient(
+      ellipse 65rem 42rem at 80% -8rem,
+      rgb(98 216 210 / 18%),
+      transparent 76%
+    ),
+    linear-gradient(150deg, var(--ground-a), var(--ground-b)) var(--ground-a);
   --sea-ink: #ffffff;
   --sea-ink-soft: rgba(255, 255, 255, 0.9);
   --lagoon-deep: #b8efe5;
@@ -513,6 +519,58 @@ body:has(.app-ground)::after {
   ) !important;
 }
 
+/* Portals can cover scrolling text and other open dialogs. Frost the live
+   backdrop within their bounds and keep an opaque fallback without WebGL. */
+.glass-float {
+  isolation: isolate;
+  background-color: var(--pane-solid);
+  background-image: linear-gradient(
+    145deg,
+    var(--inset-glint),
+    transparent 44%,
+    color-mix(in srgb, var(--lagoon) 7%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--inset-glint),
+    inset 0 -1px 0 var(--line),
+    0 4px 12px rgb(0 24 30 / 10%),
+    0 24px 70px -18px rgb(0 24 30 / 40%);
+}
+
+.glass-dock {
+  background-color: var(--pane-solid);
+}
+
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .glass-float {
+    background-color: color-mix(in srgb, var(--pane-solid) 88%, transparent);
+    backdrop-filter: blur(28px) saturate(145%);
+  }
+
+  .glass-dock {
+    background-color: color-mix(in srgb, var(--pane-solid) 92%, transparent);
+    backdrop-filter: blur(16px);
+  }
+}
+
+[data-slot='dialog-body'],
+[data-slot='alert-dialog-body'] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--chip-line) transparent;
+}
+
+[data-glass-highlight] {
+  box-shadow:
+    inset 0 1px 0 var(--inset-glint),
+    0 1px 4px var(--well-shade);
+}
+
+.glass-well:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lagoon) 19%, transparent);
+}
+
 .glass-well {
   border-color: var(--well-line);
   background-color: var(--well);
@@ -601,6 +659,18 @@ a {
   color: var(--btn-text);
 }
 
+/* The development launcher can cover Categories and pinned actions.
+   Keep the keyboard shortcut and the desktop launcher outside dialogs. */
+@media (max-width: 47.999rem) {
+  button[aria-label='Open TanStack Devtools'] {
+    display: none !important;
+  }
+}
+
+body:has([role='dialog']) button[aria-label='Open TanStack Devtools'] {
+  display: none !important;
+}
+
 /* Glass is a picture, so it would keep its own colours. */
 @media (forced-colors: active) {
   [data-glass-host] canvas {
@@ -618,8 +688,11 @@ a {
     scroll-behavior: auto;
   }
 
-  .rise-in {
-    animation: none;
+  .glass-float,
+  .rise-in,
+  [data-slot='dialog-overlay'],
+  [data-slot='alert-dialog-overlay'] {
+    animation: none !important;
   }
 }
 

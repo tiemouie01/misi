@@ -150,22 +150,22 @@ function LoginPage() {
 
       <main className="page-wrap flex flex-1 flex-col items-center justify-center pt-8 pb-16 sm:pb-24">
         <div className="w-full max-w-md">
-          <div className="text-center">
-            <h1 className="font-display text-[2rem] font-bold tracking-tight text-sea-ink sm:text-4xl">
-              {isSignIn ? 'Sign in' : 'Make an account'}
-            </h1>
-            <p className="mt-2 text-base text-sea-ink-soft">
-              {isSignIn
-                ? 'See all your money in one place.'
-                : 'It takes less than a minute.'}
-            </p>
-          </div>
-
           <Card
             variant="panel"
-            glass
-            className="mt-6 gap-0 rounded-[32px] p-6 sm:mt-8 sm:p-8"
+            glass={isSignIn || !googleAuthEnabled}
+            className="gap-0 rounded-[2rem] p-5 sm:p-8"
           >
+            <div className="mb-6 text-center">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-sea-ink sm:text-4xl">
+                {isSignIn ? 'Sign in' : 'Make an account'}
+              </h1>
+              <p className="mt-2 text-base text-sea-ink-soft">
+                {isSignIn
+                  ? 'See all your money in one place.'
+                  : 'Start tracking your spending and savings.'}
+              </p>
+            </div>
+
             {googleAuthEnabled && (
               <div className="mb-5 space-y-5">
                 <Button
@@ -255,7 +255,7 @@ function LoginPage() {
               <Button
                 type="submit"
                 size="lg"
-                className="h-13 w-full text-[1.05rem]"
+                className="mt-1 h-12 w-full text-base"
                 disabled={isBusy}
               >
                 {isSignIn
@@ -269,13 +269,14 @@ function LoginPage() {
             </form>
           </Card>
 
-          <p className="mt-7 text-center text-base text-sea-ink-soft">
+          <p className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm text-sea-ink-soft">
             {isSignIn ? 'New to Misi? ' : 'Have an account? '}
             <GlassButton
               tint={0.25}
               optics={PILL_GLASS}
               type="button"
-              className="ml-2 border border-(--chip-line) bg-(--chip-bg) text-base text-sea-ink"
+              className="border border-(--chip-line) bg-(--chip-bg) text-sm text-sea-ink"
+              disabled={isBusy}
               onClick={toggleMode}
             >
               {isSignIn ? 'Make an account' : 'Sign in'}

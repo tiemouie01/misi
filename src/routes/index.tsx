@@ -50,17 +50,17 @@ const flowSteps = [
 const features = [
   {
     icon: Zap,
-    title: 'Quick to add',
+    title: 'Log spending in seconds',
     body: 'Add spending in under 10 seconds. Type the amount, pick what it was for, done. Things you buy often are one tap away.',
   },
   {
     icon: Scale,
-    title: 'Matches your real money',
+    title: 'Check your balances',
     body: 'Misi works out what each account should hold. You check the real amount. If they are different, Misi helps you fix it.',
   },
   {
     icon: Layers,
-    title: 'Where it is, and what it is for',
+    title: 'Separate savings from spending',
     body: 'See how much is in each bank, mobile money and cash. Separately, see how much is for spending and how much is savings.',
   },
 ]
@@ -88,9 +88,13 @@ const gaps = reconcileRows.filter((row) => row.drift).length
 function Header() {
   return (
     <GlassBar>
-      <a href="#top" className="flex items-center gap-2.5 no-underline">
+      <a
+        href="#top"
+        aria-label="Misi"
+        className="flex items-center gap-2.5 no-underline"
+      >
         <BrandMark />
-        <span className="font-display text-2xl font-bold tracking-tight text-sea-ink">
+        <span className="font-display text-2xl font-bold tracking-tight text-sea-ink max-[405px]:sr-only">
           Misi
         </span>
       </a>
@@ -110,7 +114,7 @@ function Header() {
         <div className="max-[359px]:hidden">
           <ThemeToggle compact />
         </div>
-        <Button asChild className="h-10 px-5">
+        <Button asChild className="h-10 px-4 sm:px-5">
           <Link to="/app">Open app</Link>
         </Button>
       </div>
@@ -130,8 +134,10 @@ function IconBubble({ icon: Icon }: { icon: LucideIcon }) {
 function SectionHeading({ kicker, title }: { kicker: string; title: string }) {
   return (
     <div className="mb-6 max-w-2xl sm:mb-8">
-      <p className="text-sm font-semibold text-sea-ink-soft">{kicker}</p>
-      <h2 className="font-display mt-1 text-3xl font-bold tracking-tight text-sea-ink sm:text-4xl">
+      <p className="text-xs font-bold tracking-[0.14em] text-lagoon-deep uppercase">
+        {kicker}
+      </p>
+      <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-balance text-sea-ink sm:text-4xl">
         {title}
       </h2>
     </div>
@@ -145,33 +151,34 @@ function Home() {
       <Header />
 
       <main className="page-wrap">
-        <section className="pt-10 pb-12 sm:pt-16 sm:pb-16">
-          <div className="mx-auto max-w-4xl text-center">
-            <p className="rise-in text-sm font-semibold text-sea-ink-soft">
-              Money app for Malawi
+        <section className="grid items-center gap-10 pt-12 pb-10 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:py-24">
+          <div className="mx-auto max-w-xl text-center lg:mx-0 lg:text-left">
+            <p className="rise-in text-xs font-bold tracking-[0.16em] text-lagoon-deep uppercase">
+              Personal finance for Malawi
             </p>
             <h1
-              className="font-display rise-in mt-3 text-[2.75rem] leading-[1.04] font-bold tracking-tight text-sea-ink sm:text-6xl lg:text-7xl"
+              className="font-display rise-in mt-5 text-[clamp(2.35rem,10vw,4rem)] leading-[1.04] font-bold tracking-[-0.045em] text-sea-ink lg:text-[clamp(3.75rem,6vw,4.35rem)]"
               style={{ animationDelay: '80ms' }}
             >
               Money flows.
               <br />
-              Misi shows{' '}
+              Misi shows
+              <br />
               <em className="text-lagoon-deep italic">where it goes.</em>
             </h1>
             <p
-              className="rise-in mx-auto mt-5 max-w-xl text-lg leading-relaxed text-sea-ink-soft"
+              className="rise-in mx-auto mt-6 max-w-md text-base leading-relaxed text-pretty text-sea-ink-soft sm:text-lg lg:mx-0"
               style={{ animationDelay: '160ms' }}
             >
-              Banks, mobile money, cash and savings in one place. See how much
-              you can spend until payday.
+              See what you can spend until payday. Track your bank accounts,
+              mobile money, cash and savings in one place.
             </p>
             {/* Glass stands still: it pictures the page from where it is. */}
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
               <Button
                 asChild
                 size="lg"
-                className="group h-14 px-8 text-[1.05rem]"
+                className="group h-12 px-5 text-base sm:h-14 sm:px-7"
               >
                 <Link to="/app">
                   Start tracking
@@ -183,33 +190,19 @@ function Home() {
                 tint={0.25}
                 optics={PILL_GLASS}
                 size="lg"
-                className="h-14 border border-(--chip-line) bg-(--chip-bg) px-8 text-[1.05rem] text-sea-ink!"
+                className="h-12 border border-(--chip-line) bg-(--chip-bg) px-5 text-base sm:h-14 sm:px-7 text-sea-ink!"
               >
-                <a href="#flow">See how it works</a>
+                <a href="#flow">How it works</a>
               </GlassButton>
             </div>
-            <div
-              className="rise-in mt-7 flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm font-semibold text-sea-ink-soft"
-              style={{ animationDelay: '320ms' }}
-            >
-              <span className="flex items-center gap-2">
-                <Zap className="size-4 text-lagoon" /> Add spending in seconds
-              </span>
-              <span className="flex items-center gap-2">
-                <Scale className="size-4 text-lagoon" /> Matches your real money
-              </span>
-            </div>
           </div>
-
-          <div className="mt-12 sm:mt-16">
-            <AppPreview />
-          </div>
+          <AppPreview />
         </section>
 
         <section id="flow" className="scroll-mt-6 py-12 sm:py-16">
           <SectionHeading
             kicker="How it works"
-            title="From payday to savings, step by step."
+            title="From payday to savings"
           />
           <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
             {flowSteps.map((s) => (
@@ -232,10 +225,10 @@ function Home() {
         </section>
 
         <section id="features" className="scroll-mt-6 py-12 sm:py-16">
-          <SectionHeading kicker="Why Misi" title="Simple, and honest." />
-          <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          <SectionHeading kicker="Why Misi" title="Your money at a glance" />
+          <div className="grid gap-7 border-y border-(--line) py-8 md:grid-cols-3 md:gap-10">
             {features.map((f) => (
-              <GlassTile key={f.title} className="p-6 sm:p-7">
+              <div key={f.title}>
                 <IconBubble icon={f.icon} />
                 <h3 className="mt-5 text-xl font-bold text-sea-ink">
                   {f.title}
@@ -243,7 +236,7 @@ function Home() {
                 <p className="mt-1.5 leading-relaxed text-sea-ink-soft">
                   {f.body}
                 </p>
-              </GlassTile>
+              </div>
             ))}
           </div>
         </section>
@@ -351,7 +344,7 @@ function Home() {
             <Button
               asChild
               size="lg"
-              className="group mt-8 h-14 px-8 text-[1.05rem]"
+              className="group mt-8 h-12 px-5 text-base sm:h-14 sm:px-7"
             >
               <Link to="/app">
                 Open Misi
@@ -370,7 +363,7 @@ function Home() {
               Misi
             </span>
           </span>
-          <p>Misi means “water”. Money flows; Misi shows where it goes.</p>
+          <p>Misi means “water”.</p>
         </div>
       </footer>
     </div>

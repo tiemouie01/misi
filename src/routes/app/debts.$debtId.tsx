@@ -10,6 +10,7 @@ import { useMutation } from 'convex/react'
 import {
   Archive,
   ArchiveRestore,
+  ArrowDownLeft,
   ArrowDownRight,
   ArrowUpRight,
   ChevronLeft,
@@ -385,13 +386,23 @@ function DebtDetailPage() {
         {/* Hero, then history, in the wide left column from `xl`; the manage
             card runs beside them on the right. Below `xl` it comes last. */}
         <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_1fr] xl:items-start">
-          {/* The amount left sits straight on the teal ground so it reads
-            first, like the home page's main number. */}
-          <section className="flex max-w-2xl flex-col gap-3 py-1">
-            <h2 className="text-[0.95rem] font-semibold text-sea-ink-soft">
-              {youOwe ? 'You still owe' : 'Still owed to you'}
-            </h2>
-            <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
+          <Card variant="panel" glass className="min-w-0 gap-4 p-5 sm:p-7">
+            <div className="flex items-center gap-2">
+              <Bead
+                className="size-8"
+                color={youOwe ? 'var(--coral)' : 'var(--palm)'}
+              >
+                {youOwe ? (
+                  <ArrowUpRight className="size-4" />
+                ) : (
+                  <ArrowDownLeft className="size-4" />
+                )}
+              </Bead>
+              <h2 className="font-semibold">
+                {youOwe ? 'You still owe' : 'Still owed to you'}
+              </h2>
+            </div>
+            <p className="text-4xl leading-tight font-extrabold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl">
               {money(debt.remaining)}
             </p>
             {debt.openingBalance > 0 && (
@@ -446,7 +457,7 @@ function DebtDetailPage() {
                 Add a payment
               </Button>
             )}
-          </section>
+          </Card>
 
           <Card variant="panel" className="gap-0 p-4 sm:p-5">
             <h2 className="px-1 text-lg font-bold text-sea-ink">History</h2>
@@ -495,7 +506,7 @@ function DebtDetailPage() {
                           {account ? ` · ${account.name}` : ' · no account'}
                         </span>
                       </span>
-                      <span className="shrink-0 text-right text-[0.95rem] font-bold whitespace-nowrap text-sea-ink tabular-nums">
+                      <span className="max-w-[48%] text-right text-[0.95rem] font-bold whitespace-normal [overflow-wrap:anywhere] text-sea-ink tabular-nums">
                         {transactionMoney.format(
                           transactionMoney.convert(
                             transaction.amount,
@@ -621,9 +632,10 @@ function DebtDetailPage() {
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
         <DialogContent sheet>
           <DialogHeader>
-            <DialogTitle>Edit {debt.name}</DialogTitle>
+            <DialogTitle className="break-words">Edit {debt.name}</DialogTitle>
             <DialogDescription>
-              Direction cannot change. Opening recomputes remaining.
+              Changing the opening balance updates what’s left. You can’t change
+              who owes whom.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -640,7 +652,7 @@ function DebtDetailPage() {
               <Label htmlFor="edit-debt-opening">Opening balance</Label>
               <Input
                 id="edit-debt-opening"
-                className="mt-2"
+                className="mt-2 h-14 text-xl font-bold tabular-nums md:text-xl"
                 inputMode="decimal"
                 value={opening}
                 onChange={(event) =>
@@ -684,7 +696,9 @@ function DebtDetailPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Merge {debt.name} into…</AlertDialogTitle>
+            <AlertDialogTitle className="break-words">
+              Merge {debt.name} into…
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {mergeTarget
                 ? `${debt.name}'s movements and ${money(debt.openingBalance)} opening balance will move to ${mergeTarget.name}, bringing its remaining to ${money(mergeTarget.remaining + debt.remaining)}. ${debt.name} is then deleted.`

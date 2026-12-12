@@ -166,11 +166,11 @@ function ExpectedWindowPicker({
         <div className="mt-2 flex items-center justify-between gap-2 border-t border-(--line) pt-2">
           <p
             aria-live="polite"
-            className="min-w-0 truncate text-[0.8rem] font-semibold text-sea-ink"
+            className="min-w-0 text-[0.8rem] font-semibold text-sea-ink"
           >
             {pendingStart === null
               ? value || 'Tap a start day'
-              : `From the ${ordinal(pendingStart)}: tap an end day`}
+              : `From the ${ordinal(pendingStart)}. Pick an end day.`}
           </p>
           <div className="flex shrink-0 gap-1">
             <Button
@@ -281,12 +281,12 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
   const invalid = Boolean(error)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <Label htmlFor="ob-usd-rate">USD rate (K per $1)</Label>
+        <Label htmlFor="ob-usd-rate">Exchange rate (K per US dollar)</Label>
         <Input
           id="ob-usd-rate"
-          className="mt-2"
+          className="mt-2 h-12 text-base"
           inputMode="numeric"
           value={draft.usdRate}
           aria-invalid={invalid || undefined}
@@ -298,7 +298,7 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
             }))
           }
         />
-        <p className="mt-1.5 text-[0.8rem] text-sea-ink-soft">
+        <p className="mt-2 text-sm text-sea-ink-soft">
           Used to count your dollar accounts in kwacha.
         </p>
       </div>
@@ -308,7 +308,7 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
         </Label>
         <Input
           id="ob-default-savings-rate"
-          className="mt-2"
+          className="mt-2 h-12 text-base"
           inputMode="numeric"
           value={draft.defaultSavingsRate}
           aria-invalid={invalid || undefined}
@@ -320,17 +320,17 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
             }))
           }
         />
-        <p className="mt-1.5 text-[0.8rem] text-sea-ink-soft">
-          How much of each pay to put aside. Each income can have its own rate.
+        <p className="mt-2 text-sm text-sea-ink-soft">
+          You can set a different rate for each income source.
         </p>
       </div>
       <div>
         <Label htmlFor="ob-savings-balance">
-          Money in Savings now (optional)
+          Current savings in kwacha (optional)
         </Label>
         <Input
           id="ob-savings-balance"
-          className="mt-2"
+          className="mt-2 h-12 text-base"
           inputMode="numeric"
           placeholder="0"
           value={draft.savingsOpeningBalance}
@@ -349,7 +349,7 @@ export function WelcomeStep({ draft, setDraft, error }: StepProps) {
         />
         <p
           id="ob-savings-balance-hint"
-          className="mt-1.5 text-[0.8rem] text-sea-ink-soft"
+          className="mt-2 text-sm text-sea-ink-soft"
         >
           Only what is already in Savings, in kwacha. Leave out bank, investment
           and dollar accounts.
@@ -662,8 +662,10 @@ export function IncomeStep({ draft, setDraft, error }: StepProps) {
             }
           >
             <span>
-              <span className="font-semibold">Main pay</span>
-              <span className="ml-2">Keeps your pay month in line.</span>
+              <span className="block font-bold">Main pay</span>
+              <span className="mt-0.5 block text-sea-ink-soft">
+                Sets the start of your pay month.
+              </span>
             </span>
             <span className="shrink-0 font-bold">
               {source.isAnchor ? 'Yes' : 'Make main'}

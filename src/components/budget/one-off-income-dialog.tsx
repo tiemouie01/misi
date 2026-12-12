@@ -94,9 +94,7 @@ export function OneOffIncomeDialog({
             {income ? 'Edit one-off income' : 'Add one-off income'}
           </DialogTitle>
           <DialogDescription>
-            Money you expect in {cycleLabel} only, like a side job or a gift. It
-            counts toward this cycle&apos;s income and won&apos;t repeat next
-            cycle.
+            This counts toward your income for {cycleLabel} only.
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>
@@ -110,7 +108,7 @@ export function OneOffIncomeDialog({
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 min-[390px]:grid-cols-2">
             <div>
               <Label htmlFor="one-off-income-amount">Amount ({currency})</Label>
               <Input

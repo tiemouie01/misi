@@ -3,7 +3,6 @@
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 
-import { GlassPane } from '#/components/ui/glass-pane'
 import { cn } from '#/lib/utils'
 
 import type { ComponentProps } from 'react'
@@ -14,13 +13,12 @@ import type { ComponentProps } from 'react'
 export const dialogOverlayClassName =
   'fixed inset-0 z-50 bg-(--scrim) data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0'
 
-/** A centered pane of glass. It never scrolls itself (that would cut the glass);
- * `dialogBodyClassName` inside it does. */
+/** Keep the close control fixed while the dialog body scrolls. */
 export const dialogSurfaceClassName =
-  'fixed top-1/2 left-1/2 z-50 glass-pane flex w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[32px] border border-(--frost-line) bg-(--card-solid) text-sea-ink shadow-(--card-lift) outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+  'fixed top-1/2 left-1/2 z-50 glass-float flex w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[28px] border border-(--frost-line) bg-(--card-solid) text-sea-ink outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
 
 export const dialogBodyClassName =
-  'grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto rounded-[inherit] p-6'
+  'grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto overscroll-contain rounded-[inherit] p-5'
 
 function Dialog({ ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -78,15 +76,14 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        data-glass-host=""
         data-glass-skip=""
         className={cn(
           dialogSurfaceClassName,
           'sm:max-w-lg',
           sheet && [
             '[--dialog-p:1.25rem] [--dialog-pb:max(var(--dialog-p),env(safe-area-inset-bottom))] sm:[--dialog-p:1.5rem]',
-            'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[92dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-[32px] max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
-            'max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom',
+            'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[92dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-[28px] max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
+            'max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom',
           ],
           className,
         )}
@@ -102,12 +99,11 @@ function DialogContent({
         }}
         {...props}
       >
-        <GlassPane floating />
         <div
           data-slot="dialog-body"
           className={cn(
             dialogBodyClassName,
-            sheet && 'p-(--dialog-p) pb-(--dialog-pb)',
+            sheet ? 'p-(--dialog-p) pb-(--dialog-pb)' : 'sm:p-6',
             bodyClassName,
           )}
         >
@@ -116,7 +112,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 grid size-10 place-items-center rounded-full bg-[color-mix(in_srgb,var(--card-solid),var(--lagoon-deep)_12%)] text-sea-ink-soft transition hover:bg-[color-mix(in_srgb,var(--card-solid),var(--lagoon-deep)_20%)] hover:text-sea-ink focus-visible:ring-2 focus-visible:ring-lagoon/55 focus-visible:outline-none sm:size-9"
+            className="absolute top-3 right-3 z-20 grid size-10 place-items-center rounded-full border border-(--line) bg-(--pane-solid) shadow-sm sm:top-4 sm:right-4 text-sea-ink-soft transition hover:bg-[color-mix(in_srgb,var(--card-solid),var(--lagoon-deep)_20%)] hover:text-sea-ink focus-visible:ring-2 focus-visible:ring-lagoon/55 focus-visible:outline-none sm:size-9"
           >
             <XIcon className="size-4" />
             <span className="sr-only">Close</span>
@@ -131,7 +127,7 @@ function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-1.5 pr-10 text-left', className)}
+      className={cn('flex flex-col gap-1.5 pr-11 text-left', className)}
       {...props}
     />
   )
@@ -152,7 +148,7 @@ function DialogFooter({
         'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
         sticky &&
           // Clipped: a glass button's canvas would add to what scrolls.
-          'sticky -bottom-(--dialog-pb) z-10 overflow-clip -mx-(--dialog-p) -mb-(--dialog-pb) border-t border-(--line) bg-(--pane-solid) px-(--dialog-p) pt-3 pb-(--dialog-pb)',
+          'sticky -bottom-(--dialog-pb) z-10 overflow-clip -mx-(--dialog-p) -mb-(--dialog-pb) glass-dock border-t border-(--line) px-(--dialog-p) pt-3 pb-(--dialog-pb)',
         className,
       )}
       {...props}
@@ -168,7 +164,7 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        'text-xl leading-tight font-bold tracking-tight text-sea-ink',
+        'text-[1.375rem] leading-tight font-bold tracking-[-0.035em] text-balance text-sea-ink',
         className,
       )}
       {...props}
@@ -183,7 +179,10 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-sm text-sea-ink-soft', className)}
+      className={cn(
+        'text-sm leading-relaxed text-pretty text-sea-ink-soft',
+        className,
+      )}
       {...props}
     />
   )

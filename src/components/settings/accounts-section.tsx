@@ -17,8 +17,8 @@ import { toast } from 'sonner'
 import { api } from '../../../convex/_generated/api'
 import { AddAccountDialog } from '#/components/app/account-dialogs'
 import { useQuickAdd } from '#/components/app/quick-add-provider'
+import { Bead } from '#/components/debts/glass-list'
 import {
-  beadClassName,
   SettingsSection,
   sheetClassName,
 } from '#/components/settings/settings-section'
@@ -147,7 +147,7 @@ export function AccountsSection() {
       title="Accounts"
       glass={false}
       icon={Landmark}
-      description="Rename accounts, choose which count toward spendable, or remove ones you no longer use."
+      description="Choose which accounts count toward your spendable balance."
     >
       <div className="flex flex-col gap-2.5">
         {active.map((account) => (
@@ -297,28 +297,22 @@ function AccountRow({
     <div
       className={cn(sheetClassName, 'flex flex-col gap-2 p-3 sm:p-4 sm:pb-3')}
     >
-      <div className="flex items-center gap-3">
-        <span
-          className={beadClassName}
-          style={{
-            background: `color-mix(in oklab, ${color} 18%, transparent)`,
-            color,
-          }}
-        >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <Bead color={color}>
           <Icon className="size-[1.125rem]" />
-        </span>
+        </Bead>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-sea-ink">{account.name}</p>
           <p className="text-[0.8rem] text-sea-ink-soft">
             {accountMeta(account)}
           </p>
         </div>
-        <p className="shrink-0 font-bold text-sea-ink tabular-nums">
+        <p className="col-start-2 font-bold text-sea-ink tabular-nums wrap-anywhere sm:col-start-3">
           {formatAccountAmount(account)}
         </p>
       </div>
       {/* From `sm`, indented past the icon so the controls line up with the name. */}
-      <div className="flex items-center justify-between gap-3 sm:pl-13">
+      <div className="flex items-center justify-between gap-2 border-t border-(--line) pt-2 sm:pl-13">
         <div className="flex min-w-0 items-center gap-2.5">
           <Switch
             id={switchId}

@@ -106,9 +106,9 @@ export function MoveMoneyDialog({
             setDirection(value === 'toSpending' ? 'toSpending' : 'toSavings')
           }
         >
-          <TabsList className="grid h-13 w-full grid-cols-2 sm:h-10">
-            <TabsTrigger value="toSavings">Put into Savings</TabsTrigger>
-            <TabsTrigger value="toSpending">Take out of Savings</TabsTrigger>
+          <TabsList className="grid h-11 w-full grid-cols-2">
+            <TabsTrigger value="toSavings">To Savings</TabsTrigger>
+            <TabsTrigger value="toSpending">From Savings</TabsTrigger>
           </TabsList>
         </Tabs>
         <div>
@@ -269,7 +269,7 @@ export function AddAccountDialog({
                   variant="chip"
                   size="chip"
                   aria-pressed={selected}
-                  className="max-sm:px-4 max-sm:text-sm"
+                  className="max-w-full max-sm:px-3 max-sm:text-sm"
                   onClick={() =>
                     setDraft((current) => ({
                       ...current,

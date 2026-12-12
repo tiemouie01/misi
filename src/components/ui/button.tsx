@@ -21,7 +21,7 @@ const buttonVariants = cva(
         outline:
           'border border-(--chip-line) bg-transparent text-sea-ink hover:border-lagoon-deep hover:bg-(--chip-bg) hover:text-sea-ink',
         /* A selectable pill in a picker; pair with `aria-pressed`. */
-        chip: 'border border-(--chip-line) bg-(--chip-bg) text-sea-ink hover:border-lagoon-deep hover:bg-(--link-bg-hover) hover:text-sea-ink aria-pressed:border-lagoon-deep aria-pressed:bg-lagoon-deep/12 aria-pressed:text-sea-ink',
+        chip: 'border border-(--chip-line) bg-(--chip-bg) text-sea-ink hover:border-lagoon-deep hover:bg-(--link-bg-hover) hover:text-sea-ink aria-pressed:border-lagoon-deep aria-pressed:bg-lagoon-deep/15 aria-pressed:text-sea-ink aria-pressed:shadow-[inset_0_1px_0_var(--inset-glint)]',
         ghost:
           'text-sea-ink-soft shadow-none hover:bg-(--chip-bg) hover:text-sea-ink',
         destructive: 'bg-destructive text-white hover:bg-destructive/90',
@@ -53,10 +53,10 @@ COHESION.on = false
 const BOLD: GlassOptics = { inner: 0.3, fresnel: 0.5 }
 const QUIET: GlassOptics = { light: 0.5, inner: 0, fresnel: 0, shadow: 0.5 }
 
-const GLASS_VARIANTS = ['default', 'secondary', 'outline', 'destructive']
+const GLASS_VARIANTS = ['default', 'secondary', 'destructive']
 
-/** Solid variants, and a chip while it is selected, are liquid glass in their
- * own `bg-*` colour. The colour must be plain: a gradient stays flat CSS. */
+/** Reserve refractive glass for filled actions. Outlines and picker chips
+ * keep their CSS borders and selection states on translucent backgrounds. */
 function Button({
   className,
   variant,
@@ -73,9 +73,7 @@ function Button({
     glass?: ReactNode
   }) {
   const Comp = asChild ? Slot.Root : 'button'
-  const tinted =
-    GLASS_VARIANTS.includes(variant ?? 'default') ||
-    (variant === 'chip' && props['aria-pressed'] === true)
+  const tinted = GLASS_VARIANTS.includes(variant ?? 'default')
 
   return (
     <Comp
@@ -92,13 +90,7 @@ function Button({
       {!glass && tinted && (
         <GlassLayer
           material="tinted"
-          optics={
-            variant === 'secondary' ||
-            variant === 'outline' ||
-            variant === 'chip'
-              ? QUIET
-              : BOLD
-          }
+          optics={variant === 'secondary' ? QUIET : BOLD}
         />
       )}
       <Slot.Slottable>{children}</Slot.Slottable>

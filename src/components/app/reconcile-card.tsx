@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
-import { DialogFooter } from '#/components/ui/dialog'
+import { DialogClose, DialogFooter } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
+import { Label } from '#/components/ui/label'
 import {
   currencyToMwk,
   formatK,
@@ -116,15 +117,15 @@ export function ReconcileCard({
       >
         <p className="island-kicker">Reconcile</p>
         <span className="text-[0.72rem] font-semibold text-sea-ink-soft">
-          {closed ? 'closed just now' : lastClosed}
+          {closed ? 'Balances match' : lastClosed}
         </span>
       </div>
       <p className="font-display mt-2 text-xl font-bold text-sea-ink">
-        Does Misi agree with reality?
+        Check your balances
       </p>
       <p className="mt-1 text-sm text-sea-ink-soft">
-        Check each real balance. Any gap becomes a guided fix, not a spreadsheet
-        chore.
+        Enter the balance you see in each account. Misi will show you any
+        differences.
       </p>
       {closed && !expanded ? (
         <>
@@ -133,7 +134,7 @@ export function ReconcileCard({
               <Check className="size-3.5" strokeWidth={3} />
             </span>
             <p className="text-sm font-bold text-sea-ink">
-              All matched — books agree with reality.
+              All account balances match.
             </p>
           </div>
           {actions(
@@ -149,7 +150,7 @@ export function ReconcileCard({
         </>
       ) : expanded ? (
         <>
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 space-y-3">
             {visibleBalances.map((balance) => {
               const account = accounts.find(
                 (item) => item.id === balance.accountId,
@@ -161,36 +162,41 @@ export function ReconcileCard({
                 <div
                   key={balance.accountId}
                   className={cn(
-                    'rounded-2xl border px-3.5 py-3',
+                    'rounded-[20px] border p-4',
                     drift
                       ? 'border-coral/45 bg-[color-mix(in_srgb,var(--coral)_8%,var(--card-solid))]'
-                      : 'border-lagoon-deep/18 bg-[color-mix(in_srgb,var(--lagoon)_10%,var(--card-solid))]',
+                      : 'border-(--line) bg-(--chip-bg)',
                   )}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold text-sea-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold wrap-anywhere text-sea-ink">
                       {account.name}
                     </span>
                     <DriftChip drift={drift} currency={account.currency} />
                   </div>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-[0.75rem] text-sea-ink-soft tabular-nums">
-                      Expected{' '}
-                      {formatNativeAmount(balance.expected, account.currency)}
+                  <div className="mt-3 grid grid-cols-2 items-end gap-3">
+                    <span className="text-xs text-sea-ink-soft">
+                      Expected
+                      <span className="flex min-h-10 items-center text-sm font-semibold wrap-anywhere text-sea-ink tabular-nums">
+                        {formatNativeAmount(balance.expected, account.currency)}
+                      </span>
                     </span>
-                    <Input
-                      type="number"
-                      step={account.currency === 'USD' ? '0.01' : '1'}
-                      aria-label={`${account.name} actual balance`}
-                      className="h-10 w-28 sm:h-9 rounded-lg px-2.5 py-1.5 text-right tabular-nums"
-                      value={balance.actual}
-                      onChange={(event) =>
-                        onActualChange(
-                          balance.accountId,
-                          Number(event.target.value),
-                        )
-                      }
-                    />
+                    <Label className="grid min-w-0 gap-1 text-xs! font-normal! text-sea-ink-soft">
+                      Actual balance
+                      <Input
+                        type="number"
+                        step={account.currency === 'USD' ? '0.01' : '1'}
+                        aria-label={`${account.name} actual balance`}
+                        className="h-10 w-full px-2.5 text-right font-semibold tabular-nums"
+                        value={balance.actual}
+                        onChange={(event) =>
+                          onActualChange(
+                            balance.accountId,
+                            Number(event.target.value),
+                          )
+                        }
+                      />
+                    </Label>
                   </div>
                   {drift > 0 && !spendable && (
                     <p className="mt-3 border-t border-(--line) pt-3 text-[0.8rem] text-sea-ink-soft">
@@ -268,20 +274,28 @@ export function ReconcileCard({
               </p>
             </div>
           )}
-          {actions(
+          {embedded ? (
+            <DialogFooter sticky className="mt-4">
+              <DialogClose asChild>
+                <Button type="button" className="w-full sm:w-auto">
+                  Done
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          ) : (
             <Button
               type="button"
               variant="ghost"
-              className={cn(!embedded && 'mt-3')}
+              className="mt-3"
               onClick={() => setExpanded(false)}
             >
-              Close
-            </Button>,
+              Collapse
+            </Button>
           )}
         </>
       ) : (
         <>
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 space-y-3">
             {visibleBalances.map((balance) => {
               const account = accounts.find(
                 (item) => item.id === balance.accountId,
@@ -291,7 +305,7 @@ export function ReconcileCard({
               return (
                 <div
                   key={balance.accountId}
-                  className="flex items-center gap-3 rounded-2xl border border-lagoon-deep/18 bg-[color-mix(in_srgb,var(--lagoon)_10%,var(--card-solid))] px-4 py-3"
+                  className="flex items-center gap-3 rounded-2xl border border-(--line) bg-(--chip-bg) px-4 py-3"
                 >
                   <span
                     className="size-2 shrink-0 rounded-full"

@@ -67,7 +67,7 @@ export function MoneyCard({
 
   return (
     <Card variant="panel" glass className={cn('gap-0 p-4 sm:p-5', className)}>
-      <h2 className="px-1 text-lg font-bold text-sea-ink">
+      <h2 className="px-1 font-display text-xl font-bold tracking-tight text-sea-ink">
         Where your money is
       </h2>
 

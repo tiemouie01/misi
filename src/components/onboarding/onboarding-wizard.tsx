@@ -268,24 +268,29 @@ export function OnboardingWizard({
         <ThemeToggle compact />
       </GlassBar>
 
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-6 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pt-10 sm:pb-16">
-        <p className="text-sm font-semibold text-sea-ink-soft">
-          Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
-        </p>
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-7 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pt-12 sm:pb-16">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-bold tracking-[0.14em] text-lagoon-deep uppercase">
+            Account setup
+          </p>
+          <p className="text-sm font-semibold text-sea-ink-soft tabular-nums">
+            Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
+          </p>
+        </div>
         <Progress
           variant="water"
-          className="mt-2.5 bg-white/16 dark:bg-lagoon-deep/12"
+          className="mt-3 h-2.5 bg-(--chip-bg)"
           value={((stepIndex + 1) / ONBOARDING_STEPS.length) * 100}
           aria-label="Setup progress"
         />
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-display mt-5 text-[1.75rem] leading-tight font-bold tracking-tight text-sea-ink outline-none sm:mt-6 sm:text-4xl"
+          className="font-display mt-6 text-3xl leading-tight font-bold tracking-tight text-balance text-sea-ink outline-none sm:mt-8 sm:text-4xl"
         >
           {STEP_TITLES[step]}
         </h1>
-        <p className="mt-2 text-[0.95rem] text-sea-ink-soft">
+        <p className="mt-2 text-base leading-relaxed text-pretty text-sea-ink-soft">
           {STEP_INTROS[step]}
         </p>
 
@@ -295,7 +300,7 @@ export function OnboardingWizard({
           key={step}
           variant="panel"
           glass={step === 'welcome' || step === 'payday'}
-          className="mt-5 gap-0 p-4 max-sm:mb-5 sm:mt-6 sm:p-6"
+          className="mt-5 gap-0 p-4 max-sm:mb-5 sm:mt-6 sm:p-7"
         >
           {step === 'welcome' && <WelcomeStep {...stepProps} />}
           {step === 'payday' && <PaydayStep {...stepProps} />}
@@ -328,7 +333,7 @@ export function OnboardingWizard({
               type="button"
               variant="secondary"
               size="lg"
-              className="h-14 px-5 text-base"
+              className="h-12 px-5 text-base"
               disabled={submitting}
               onClick={goBack}
             >
@@ -340,7 +345,7 @@ export function OnboardingWizard({
             <Button
               type="button"
               size="lg"
-              className="h-14 flex-1 text-base"
+              className="h-12 flex-1 text-base"
               disabled={submitting}
               onClick={() => void submit()}
             >
@@ -350,7 +355,7 @@ export function OnboardingWizard({
             <Button
               type="button"
               size="lg"
-              className="h-14 flex-1 text-base"
+              className="h-12 flex-1 text-base"
               onClick={goNext}
             >
               Next

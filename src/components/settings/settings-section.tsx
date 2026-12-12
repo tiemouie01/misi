@@ -1,18 +1,15 @@
 import { useId } from 'react'
 
+import { Bead } from '#/components/debts/glass-list'
 import { Card } from '#/components/ui/card'
 import { cn } from '#/lib/utils'
 
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** The look of a small glassy bead of water; the caller sets its colour. */
-export const beadClassName =
-  'grid size-10 shrink-0 place-items-center rounded-full border border-white/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.7),inset_0_-3px_5px_rgba(6,34,30,0.14),0_2px_6px_rgba(6,34,30,0.12)] dark:border-white/10 dark:shadow-[inset_0_1px_1px_rgba(194,247,238,0.3),inset_0_-3px_5px_rgba(0,0,0,0.3)]'
-
 /** A thin sheet of glass on a section's card. */
 export const sheetClassName =
-  'rounded-[20px] border border-(--line) bg-lagoon/8 shadow-[inset_0_1px_0_var(--inset-glint)]'
+  'rounded-[20px] border border-(--chip-line) bg-(--chip-bg) shadow-[inset_0_1px_0_var(--inset-glint),0_2px_5px_var(--well-shade)]'
 
 /** The glass card every settings section sits in: an icon and title to scan
  * by, an optional one-line explanation, then the section's controls. */
@@ -42,11 +39,11 @@ export function SettingsSection({
       aria-labelledby={titleId}
       className={cn('min-w-0 gap-0 p-4 sm:p-6', className)}
     >
-      <div className="flex items-start gap-3 px-1">
-        <span className={cn(beadClassName, 'bg-lagoon/25 text-lagoon-deep')}>
+      <div className="flex items-center gap-3">
+        <Bead color="var(--lagoon)" className="text-lagoon-deep">
           <Icon className="size-[1.125rem]" />
-        </span>
-        <div className="min-w-0 flex-1 pt-1.5">
+        </Bead>
+        <div className="min-w-0 flex-1">
           <h2
             id={titleId}
             className="font-display text-xl leading-tight font-bold tracking-tight text-sea-ink"
@@ -58,7 +55,9 @@ export function SettingsSection({
           ) : null}
         </div>
       </div>
-      {children ? <div className="mt-5 px-1">{children}</div> : null}
+      {children ? (
+        <div className="mt-4 border-t border-(--line) pt-4">{children}</div>
+      ) : null}
     </Card>
   )
 }

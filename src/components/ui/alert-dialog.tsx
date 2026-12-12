@@ -8,7 +8,6 @@ import {
   dialogOverlayClassName,
   dialogSurfaceClassName,
 } from '#/components/ui/dialog'
-import { GlassPane } from '#/components/ui/glass-pane'
 import { cn } from '#/lib/utils'
 
 import type { ComponentProps } from 'react'
@@ -59,12 +58,10 @@ function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
-        data-glass-host=""
         data-glass-skip=""
         className={cn(dialogSurfaceClassName, 'sm:max-w-md', className)}
         {...props}
       >
-        <GlassPane floating />
         <div data-slot="alert-dialog-body" className={dialogBodyClassName}>
           {children}
         </div>
@@ -77,7 +74,7 @@ function AlertDialogHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="alert-dialog-header"
-      className={cn('flex flex-col gap-1.5 text-left', className)}
+      className={cn('flex flex-col gap-2 text-left', className)}
       {...props}
     />
   )
@@ -119,7 +116,10 @@ function AlertDialogDescription({
   return (
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
-      className={cn('text-sm text-sea-ink-soft', className)}
+      className={cn(
+        'text-sm leading-relaxed text-pretty text-sea-ink-soft',
+        className,
+      )}
       {...props}
     />
   )

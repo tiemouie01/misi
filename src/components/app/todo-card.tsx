@@ -168,7 +168,9 @@ export function TodoCard({
   return (
     <Card variant="panel" glass className={cn('gap-4 p-4 sm:p-5', className)}>
       <div className="flex items-center gap-2 px-1">
-        <h2 className="text-lg font-bold text-sea-ink">To do</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight text-sea-ink">
+          To do
+        </h2>
         <Badge className="min-w-6 justify-center rounded-full px-1.5">1</Badge>
       </div>
       <ul className="space-y-3">

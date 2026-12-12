@@ -12,7 +12,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
 import { useOptionalQuickAdd } from '#/components/app/quick-add-provider'
@@ -24,6 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#/components/ui/popover'
+import { Progress } from '#/components/ui/progress'
 import { authClient } from '#/lib/auth-client'
 import { errorMessage } from '#/lib/error-message'
 import { signOut } from '#/lib/sign-out'
@@ -57,7 +58,8 @@ type ShellCycle = {
   endsAt: number
 }
 
-function cycleSummary(cycle: ShellCycle, now = Date.now()) {
+function CycleSummary({ cycle }: { cycle: ShellCycle }) {
+  const [now, setNow] = useState(Date.now)
   const totalDays = Math.max(
     1,
     Math.ceil((cycle.endsAt + 1 - cycle.startsAt) / DAY_MS),
@@ -66,8 +68,37 @@ function cycleSummary(cycle: ShellCycle, now = Date.now()) {
     totalDays,
     Math.max(1, Math.floor((now - cycle.startsAt) / DAY_MS) + 1),
   )
+  useEffect(() => {
+    if (dayNumber === totalDays) return
+    const nextDay = cycle.startsAt + dayNumber * DAY_MS
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, nextDay - Date.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [cycle.startsAt, dayNumber, totalDays])
   const range = `${cycleDateFormat.format(cycle.startsAt)} – ${cycleDateFormat.format(cycle.endsAt)}`
-  return `${range} · day ${dayNumber} of ${totalDays}`
+  return (
+    <div
+      data-glass-host=""
+      className="rounded-[1.25rem] border border-(--line) bg-(--chip-bg) px-3.5 py-3 text-xs text-sea-ink-soft sidebar-collapsed:hidden"
+    >
+      <GlassLayer material="tinted" swell={false} optics={CALM} />
+      <p className="text-sm font-bold text-sea-ink">This pay month</p>
+      <Progress
+        className="my-2.5 h-1.5 bg-black/25 [&_[data-slot=progress-indicator]]:from-lagoon [&_[data-slot=progress-indicator]]:to-lagoon-deep"
+        value={dayNumber}
+        max={totalDays}
+        aria-label="Days in this pay month"
+      />
+      <div className="flex justify-between gap-1 tabular-nums">
+        <span>{range}</span>
+        <span>
+          Day {dayNumber} of {totalDays}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 // The root document script applies the saved state to <html> before first
@@ -99,9 +130,9 @@ function AddButton({
   return (
     <Button
       type="button"
-      aria-label="Add spending or income"
+      aria-label="Add transaction"
       aria-keyshortcuts="N"
-      title="Add spending or income (N)"
+      title="Add transaction (N)"
       className={className}
       onClick={() => quickAdd.openSheet({ mode: 'expense' })}
     >
@@ -146,7 +177,7 @@ function NavLink({
 }
 
 const sidebarLinkClassName =
-  'flex h-11 items-center gap-3 rounded-full px-4 text-[0.95rem] font-semibold whitespace-nowrap text-sea-ink-soft no-underline outline-none transition-colors hover:bg-(--chip-bg) hover:text-sea-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-[color-mix(in_oklab,var(--ground-a),var(--lagoon)_18%)] data-[status=active]:font-bold data-[status=active]:text-sea-ink data-[status=active]:[&_svg]:text-lagoon-deep [&_svg]:size-5 [&_svg]:shrink-0 sidebar-collapsed:h-14 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-1 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:px-0 sidebar-collapsed:text-[0.6875rem]'
+  'flex h-11 items-center gap-3 rounded-full px-4 text-[0.95rem] font-semibold whitespace-nowrap text-sea-ink-soft no-underline outline-none transition-colors hover:bg-(--chip-bg) hover:text-sea-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lagoon focus-visible:outline-solid data-[status=active]:bg-[#d0f6ee] data-[status=active]:font-bold data-[status=active]:text-[#093d40]! [&_svg]:size-5 [&_svg]:shrink-0 sidebar-collapsed:h-14 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-1 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:px-0 sidebar-collapsed:text-[0.6875rem]'
 
 function saveSidebarState(collapsed: boolean) {
   try {
@@ -268,10 +299,10 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
       aria-label="Menu"
       className="sticky top-0 hidden h-dvh w-66 shrink-0 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex sidebar-narrow:w-24"
     >
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[28px] border border-white/14 bg-[#04201f]/34 [--chip-bg:color-mix(in_oklab,var(--ground-a),var(--lagoon)_8%)] [--link-bg-hover:color-mix(in_oklab,var(--ground-a),var(--lagoon)_16%)] px-3 pt-4 pb-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_32px_rgba(6,30,28,0.18)] dark:border-(--line) dark:bg-[#020d0d]/45 sidebar-collapsed:px-1.5">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[28px] border border-white/20 bg-[#052729]/50 backdrop-blur-xl backdrop-saturate-150 [--chip-bg:color-mix(in_oklab,var(--ground-a),var(--lagoon)_8%)] [--link-bg-hover:color-mix(in_oklab,var(--ground-a),var(--lagoon)_16%)] px-3 pt-4 pb-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_32px_rgba(6,30,28,0.18)] dark:border-(--line) dark:bg-[#020d0d]/55 sidebar-collapsed:px-1.5">
         {/* Fixed width while expanded so the slide clips content instead of
           reflowing it; the rail layout fades in once the slide ends. */}
-        <div className="flex w-56.5 flex-1 flex-col gap-5 sidebar-collapsed:w-full sidebar-collapsed:animate-in sidebar-collapsed:items-center sidebar-collapsed:duration-200 sidebar-collapsed:fade-in-0">
+        <div className="flex w-56.5 flex-1 flex-col gap-6 sidebar-collapsed:w-full sidebar-collapsed:animate-in sidebar-collapsed:items-center sidebar-collapsed:duration-200 sidebar-collapsed:fade-in-0">
           <Link
             to="/app"
             aria-label="Misi home"
@@ -283,12 +314,13 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
             </span>
           </Link>
 
-          <AddButton className="h-12 w-full justify-start gap-2.5 pr-3 pl-4 text-base sidebar-collapsed:size-16 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-0.5 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:p-0 sidebar-collapsed:text-xs">
+          <AddButton className="h-12 w-full justify-start gap-2 pr-3 pl-4 text-sm sidebar-collapsed:size-16 sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-collapsed:gap-0.5 sidebar-collapsed:rounded-[1.25rem] sidebar-collapsed:p-0 sidebar-collapsed:text-xs">
             <Plus
               className="size-5 sidebar-collapsed:size-6"
               strokeWidth={2.6}
             />
-            Add
+            <span className="sidebar-collapsed:hidden">Add transaction</span>
+            <span className="hidden sidebar-collapsed:inline">Add</span>
             <kbd
               aria-hidden
               className="ml-auto grid size-6 place-items-center rounded-full bg-(--btn-text)/15 font-sans text-xs font-bold sidebar-collapsed:hidden"
@@ -297,7 +329,10 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
             </kbd>
           </AddButton>
 
-          <nav aria-label="App" className="flex w-full flex-col gap-1">
+          <nav
+            aria-label="App"
+            className="flex w-full flex-col gap-1.5 border-t border-(--line) pt-4"
+          >
             {SIDEBAR_NAV.map((item) => {
               const Icon = item.icon
               return (
@@ -314,16 +349,7 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
           </nav>
 
           <div className="mt-auto flex w-full flex-col gap-2">
-            {cycle && (
-              <div
-                data-glass-host=""
-                className="rounded-[1.25rem] border border-(--line) bg-(--chip-bg) px-3.5 py-3 text-[0.8rem] whitespace-nowrap text-sea-ink-soft sidebar-collapsed:hidden"
-              >
-                <GlassLayer material="tinted" swell={false} optics={CALM} />
-                <p className="text-sm font-bold text-sea-ink">This pay month</p>
-                {cycleSummary(cycle)}
-              </div>
-            )}
+            {cycle && <CycleSummary key={cycle.startsAt} cycle={cycle} />}
             <SidebarUserMenu />
             <Button
               type="button"
@@ -406,7 +432,7 @@ export function AppBottomNav() {
       aria-label="App"
       data-glass-skip=""
       data-glass-host=""
-      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 grid h-16 grid-cols-5 items-center rounded-full border border-white/20 bg-[#17555a] dark:bg-[#143a3b] px-1.5 md:hidden"
+      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 grid h-16 grid-cols-5 items-center rounded-full border border-white/20 bg-[#10494e]/95 px-1.5 shadow-[0_10px_30px_rgba(3,29,34,0.32)] backdrop-blur-xl dark:bg-[#112e32]/95 md:hidden"
     >
       <GlassLayer material="tinted" swell={false} optics={BAR_GLASS} />
       <BottomNavLink item={home} />

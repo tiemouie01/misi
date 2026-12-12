@@ -113,6 +113,7 @@ export function formatBudgetMoney(value: number, currency = 'K') {
 
 export function formatBudgetPercent(value: number, digits = 0) {
   if (!Number.isFinite(value)) return '0%'
+  if (digits === 0 && value > 0 && value < 1) return '<1%'
   return `${value.toFixed(digits)}%`
 }
 
@@ -320,7 +321,6 @@ function statusBadgeVariant(status: BudgetCategoryStatus) {
   return 'secondary' as const
 }
 
-/** The page's main number, straight on the teal ground like home's hero. */
 function BudgetHero({
   cycle,
   totalSpent,
@@ -341,11 +341,22 @@ function BudgetHero({
       : (cycle.rangeLabel ?? 'Payday cycle')
 
   return (
-    <section className="flex flex-col gap-3 py-1">
-      <h2 className="text-[0.95rem] font-semibold text-sea-ink-soft">
-        {over ? 'Over your spending limit by' : 'Left to spend this cycle'}
-      </h2>
-      <p className="text-[2.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-6xl">
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-sea-ink-soft sm:text-base">
+          {over ? 'Over your spending limit by' : 'Left to spend this cycle'}
+        </h2>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--chip-bg) px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--chip-line)]">
+          <CalendarDays className="size-3.5 text-lagoon" aria-hidden="true" />
+          {dayLabel}
+        </span>
+      </div>
+      <p
+        className={cn(
+          'font-display text-[clamp(2rem,8vw,3.75rem)] leading-none font-bold tracking-tight wrap-anywhere tabular-nums',
+          over && OVER_TEXT,
+        )}
+      >
         {money(Math.abs(remaining))}
       </p>
       {/* Water that drains as money is spent; empty, on a coral track, once
@@ -358,20 +369,16 @@ function BudgetHero({
         aria-valuetext={`${formatBudgetPercent(Math.max(0, 100 - spentPercent))} of the spending limit left`}
         className={cn(
           TUBE,
-          'bg-white/16 dark:bg-lagoon-deep/12',
+          'h-4 bg-lagoon-deep/12',
           over && 'bg-coral/30 dark:bg-coral/30',
         )}
       />
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="text-sm text-sea-ink-soft tabular-nums">
-          {money(totalSpent)} spent ({formatBudgetPercent(spentPercent)}) ·
-          Limit: {money(spendingLimit)}
-        </p>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-(--chip-bg) px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--chip-line)]">
-          <CalendarDays className="size-3.5 text-lagoon" aria-hidden="true" />
-          {dayLabel}
+      <p className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-sea-ink-soft tabular-nums">
+        <span>
+          {money(totalSpent)} spent ({formatBudgetPercent(spentPercent)})
         </span>
-      </div>
+        <span>{money(spendingLimit)} limit</span>
+      </p>
     </section>
   )
 }
@@ -381,42 +388,35 @@ function StatTile({
   value,
   detail,
   warn,
-  className,
 }: {
   label: string
   value: string
   detail: string
   warn?: boolean
-  className?: string
 }) {
   return (
-    <GlassTile
-      className={cn(
-        // Coral light enough for dark glass.
-        '[--warn:color-mix(in_oklab,var(--coral),white_50%)]',
-        'min-w-0 gap-1.5 p-4 sm:gap-2 sm:p-5',
-        className,
-      )}
-    >
-      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-sea-ink-soft sm:text-[0.95rem]">
-        {warn ? (
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 py-3 last:pb-0 @2xl:flex @2xl:flex-col @2xl:px-5 @2xl:py-0 @2xl:first:pl-0 @2xl:last:pr-0">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-sea-ink-soft">
+        {warn && (
           <CircleAlert
-            className="size-4 shrink-0 text-(--warn)"
+            className={cn('size-4 shrink-0', OVER_TEXT)}
             aria-hidden="true"
           />
-        ) : null}
+        )}
         {label}
       </h2>
       <p
         className={cn(
-          'text-2xl leading-tight font-extrabold wrap-anywhere tabular-nums sm:text-[2rem]',
-          warn && 'text-(--warn)',
+          'text-right text-lg leading-tight font-bold tracking-tight wrap-anywhere tabular-nums @2xl:text-left @2xl:text-2xl @4xl:text-3xl',
+          warn && OVER_TEXT,
         )}
       >
         {value}
       </p>
-      <p className="text-[0.8rem] text-sea-ink-soft sm:text-sm">{detail}</p>
-    </GlassTile>
+      <p className="col-span-2 text-[0.8rem] text-sea-ink-soft wrap-anywhere sm:text-sm">
+        {detail}
+      </p>
+    </div>
   )
 }
 
@@ -432,7 +432,9 @@ function CardHeading({
   return (
     <div className="flex items-start justify-between gap-3 px-1">
       <div className="min-w-0">
-        <h2 className="text-lg font-bold text-sea-ink">{title}</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight text-sea-ink">
+          {title}
+        </h2>
         {description ? (
           <p className="mt-0.5 text-sm text-sea-ink-soft">{description}</p>
         ) : null}
@@ -1363,14 +1365,13 @@ function BudgetEditDialog({
         // Keeps the pinned header under the close button.
         bodyClassName="isolate scroll-py-24"
       >
-        <DialogHeader className="sticky -top-(--dialog-p) z-10 -mx-(--dialog-p) -mt-(--dialog-p) border-b border-(--line) bg-(--pane-solid) pt-4 pr-16 pb-3 pl-(--dialog-p)">
-          <p className="field-label">Edit plan · {cycle.label}</p>
-          <DialogTitle>Make this cycle work for you</DialogTitle>
+        <DialogHeader className="sticky -top-(--dialog-p) z-10 -mx-(--dialog-p) -mt-(--dialog-p) border-b border-(--line) bg-(--pane-solid)/90 pt-4 pr-16 pb-3 pl-(--dialog-p) backdrop-blur-xl">
+          <p className="field-label">{cycle.label}</p>
+          <DialogTitle>Edit cycle plan</DialogTitle>
         </DialogHeader>
         <DialogDescription>
-          Set the spending limit and category plans. Savings is derived from
-          each income source&apos;s rate. New cycles start from last
-          cycle&apos;s actual spend so you can adjust from real numbers.
+          Adjust your limit and category amounts. Each new cycle starts with
+          what you spent in the previous one.
         </DialogDescription>
         <form className="space-y-6" onSubmit={handleSubmit}>
           <section className="space-y-3" aria-labelledby="budget-plan-totals">
@@ -1414,7 +1415,7 @@ function BudgetEditDialog({
               </Label>
               <div className={cn(TRAY, 'rounded-2xl px-3.5 py-3')}>
                 <p className="text-xs font-bold text-sea-ink-soft">
-                  Derived savings target
+                  Savings target
                 </p>
                 <p className="mt-1 text-lg font-bold text-palm tabular-nums">
                   {formatBudgetMoney(
@@ -1423,7 +1424,7 @@ function BudgetEditDialog({
                   )}
                 </p>
                 <p className="mt-0.5 text-xs text-sea-ink-soft">
-                  Sum of expected income × each source rate
+                  Based on the savings rate for each income source
                 </p>
               </div>
             </div>
@@ -1759,49 +1760,47 @@ export function BudgetPage({
         </div>
       </header>
 
-      <div className="mt-5 sm:mt-6">
+      <GlassTile className="@container mt-5 gap-4 p-4 sm:mt-6 sm:gap-5 sm:p-6 lg:p-7">
         <BudgetHero
           cycle={selectedCycle}
           totalSpent={totalSpent}
           money={money}
         />
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:mt-6 sm:gap-4 lg:grid-cols-3">
-        <StatTile
-          label="Income expected"
-          value={money(expectedIncome)}
-          detail={
-            actualIncome > 0
-              ? `${money(actualIncome)} arrived so far${
-                  investmentIncome > 0
-                    ? `, ${money(investmentIncome)} of it in investments`
-                    : ''
-                }`
-              : 'Nothing arrived yet'
-          }
-        />
-        <StatTile
-          label="To save"
-          value={money(plannedSavings)}
-          detail={
-            actualSavings > 0
-              ? `${money(actualSavings)} saved so far`
-              : 'Your savings goal this cycle'
-          }
-        />
-        <StatTile
-          className="min-[360px]:col-span-2 lg:col-span-1"
-          label={unallocated < 0 ? 'Planned too much' : 'Not planned yet'}
-          value={money(Math.abs(unallocated))}
-          warn={unallocated < 0}
-          detail={
-            unallocated < 0
-              ? 'Lower a plan so it fits your income'
-              : 'Give it a job, or keep it spare'
-          }
-        />
-      </div>
+        <div className="grid divide-y divide-(--line) border-t border-(--line) @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0 @2xl:pt-5">
+          <StatTile
+            label="Income expected"
+            value={money(expectedIncome)}
+            detail={
+              actualIncome > 0
+                ? `${money(actualIncome)} arrived so far${
+                    investmentIncome > 0
+                      ? `, ${money(investmentIncome)} of it in investments`
+                      : ''
+                  }`
+                : 'Nothing arrived yet'
+            }
+          />
+          <StatTile
+            label="To save"
+            value={money(plannedSavings)}
+            detail={
+              actualSavings > 0
+                ? `${money(actualSavings)} saved so far`
+                : 'Your savings goal this cycle'
+            }
+          />
+          <StatTile
+            label={unallocated < 0 ? 'Planned too much' : 'Not planned yet'}
+            value={money(Math.abs(unallocated))}
+            warn={unallocated < 0}
+            detail={
+              unallocated < 0
+                ? 'Lower a plan so it fits your income'
+                : 'Give it a job, or keep it spare'
+            }
+          />
+        </div>
+      </GlassTile>
 
       <Tabs
         value={activeTab}
@@ -1809,13 +1808,13 @@ export function BudgetPage({
         className="mt-5 gap-4 sm:mt-6 sm:gap-6"
       >
         <TabsList aria-label="Budget views" className="h-11 max-sm:w-full">
-          <TabsTrigger value="current" className="px-4">
+          <TabsTrigger value="current" className="px-2 sm:px-4">
             This cycle
           </TabsTrigger>
-          <TabsTrigger value="trends" className="px-4">
+          <TabsTrigger value="trends" className="px-2 sm:px-4">
             Trends
           </TabsTrigger>
-          <TabsTrigger value="history" className="px-4">
+          <TabsTrigger value="history" className="px-2 sm:px-4">
             Past cycles
           </TabsTrigger>
         </TabsList>
