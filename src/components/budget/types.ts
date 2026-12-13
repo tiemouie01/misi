@@ -15,6 +15,7 @@ export interface BudgetCategoryPlan {
   planned: number
   spent: number
   previousSpent?: number
+  archived?: boolean
   icon?: LucideIcon
   color?: string
 }

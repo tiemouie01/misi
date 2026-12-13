@@ -12,7 +12,7 @@ export type Split = { total: number; parts: SplitPart[] }
 const ORDER: readonly SplitKey[] = ['needs', 'wants', 'savings', 'other']
 
 /** Whole-number percents that always total exactly 100 (largest remainder). */
-function wholePercents(amounts: readonly number[], total: number) {
+export function wholePercents(amounts: readonly number[], total: number) {
   if (total <= 0) return amounts.map(() => 0)
   const raw = amounts.map((amount) => (amount / total) * 100)
   const floors = raw.map(Math.floor)

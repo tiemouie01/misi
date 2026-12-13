@@ -44,6 +44,16 @@ export function spendingEnvelopeBalance(spendable: number, savings: number) {
   return spendable - savings
 }
 
+export function savingsBalanceAfterReplacement(
+  balanceWithoutPrevious: number,
+  replacement?: SavingsMovement,
+) {
+  return (
+    balanceWithoutPrevious +
+    (replacement ? savingsEnvelopeContribution(replacement) : 0)
+  )
+}
+
 export function canConfirmEnvelopeMove(
   amount: number,
   direction: 'toSavings' | 'toSpending',

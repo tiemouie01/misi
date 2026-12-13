@@ -48,6 +48,11 @@ import {
   seedCycleBudgetsFromPrevious,
   spendingLimitForPlans,
 } from '../../../shared/budget-rollover'
+import {
+  computeBudgetAllocation,
+  evaluateCategoryBudget,
+} from '../../../shared/budget-summary'
+import { roundMoney } from '../../../shared/fx'
 import { incomeSourceStatus } from '../../../shared/income'
 import { OneOffIncomeDialog } from './one-off-income-dialog'
 import { SpendingSplit } from './spending-split'
@@ -100,7 +105,9 @@ const PICKER_GLASS: GlassOptics = {
   shadow: 0.5,
 }
 
-const wholeNumberFormat = new Intl.NumberFormat('en-US')
+const budgetNumberFormat = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+})
 
 /** Formats a kwacha figure for display, possibly in another currency. */
 export type BudgetMoney = (kwacha: number) => string
@@ -108,7 +115,7 @@ export type BudgetMoney = (kwacha: number) => string
 export function formatBudgetMoney(value: number, currency = 'K') {
   const amount = Number.isFinite(value) ? value : 0
   const sign = amount < 0 ? '−' : ''
-  return `${sign}${currency}${wholeNumberFormat.format(Math.round(Math.abs(amount)))}`
+  return `${sign}${currency}${budgetNumberFormat.format(roundMoney(Math.abs(amount)))}`
 }
 
 export function formatBudgetPercent(value: number, digits = 0) {
@@ -149,6 +156,10 @@ function plannedSavingsTotal(
   )
 }
 
+function editableCategories(cycle: BudgetCycle) {
+  return cycle.categories.filter((category) => !category.archived)
+}
+
 function hasPreviousCycle(cycle: BudgetCycle) {
   return cycle.previousActualSpending !== undefined
 }
@@ -156,7 +167,7 @@ function hasPreviousCycle(cycle: BudgetCycle) {
 function canApplyPreviousSpend(cycle: BudgetCycle) {
   return hasPreviousSpend({
     previousActualSpending: cycle.previousActualSpending,
-    categorySpent: cycle.categories.map((category) =>
+    categorySpent: editableCategories(cycle).map((category) =>
       positiveAmount(category.previousSpent),
     ),
   })
@@ -167,7 +178,7 @@ function applyPreviousSpend(
   draft: BudgetDraft,
 ): BudgetDraft {
   const seeded = seedCycleBudgetsFromPrevious({
-    categories: cycle.categories.map((category) => ({
+    categories: editableCategories(cycle).map((category) => ({
       categoryId: category.id,
       spent: positiveAmount(category.previousSpent),
       planned: parseAmount(draft.categoryPlans[category.id] ?? ''),
@@ -189,8 +200,9 @@ function applyPreviousSpend(
 }
 
 function createDraft(cycle: BudgetCycle): BudgetDraft {
+  const categories = editableCategories(cycle)
   const categoryPlans = Object.fromEntries(
-    cycle.categories.map((category) => [
+    categories.map((category) => [
       category.id,
       String(Math.max(0, Math.round(category.planned))),
     ]),
@@ -199,7 +211,7 @@ function createDraft(cycle: BudgetCycle): BudgetDraft {
     spendingLimit: String(
       spendingLimitForPlans(
         cycle.spendingLimit,
-        cycle.categories.map((category) => category.planned),
+        categories.map((category) => category.planned),
       ),
     ),
     categoryPlans,
@@ -219,98 +231,74 @@ function getCategoryInsight(
 ): CategoryInsight {
   const planned = positiveAmount(category.planned)
   const spent = positiveAmount(category.spent)
-  const remaining = planned - spent
-  const spentPercent =
-    planned > 0 ? (spent / planned) * 100 : spent > 0 ? 100 : 0
   const incomePercent =
     expectedIncome > 0 ? (planned / expectedIncome) * 100 : 0
   const elapsed = positiveAmount(cycle.daysElapsed)
   const totalDays = positiveAmount(cycle.totalDays)
   const hasPace = elapsed > 0 && totalDays > 0
-  const projected = hasPace ? (spent / elapsed) * totalDays : null
+  const result = evaluateCategoryBudget({
+    planned,
+    spent,
+    daysElapsed: cycle.daysElapsed,
+    totalDays: cycle.totalDays,
+    isClosed: cycle.isClosed,
+  })
 
-  if (planned === 0 && spent > 0) {
-    return {
-      remaining,
-      spentPercent,
-      incomePercent,
-      status: 'over-budget',
-      statusLabel: 'Over budget',
-      forecast: `Over by ${money(spent)}`,
-      projected,
-    }
+  const statusLabels: Record<BudgetCategoryStatus, string> = {
+    'on-track': 'On track',
+    watch: 'Watch',
+    'over-budget': 'Over budget',
+    'not-started': 'Not started',
   }
 
-  if (planned === 0) {
-    return {
-      remaining,
-      spentPercent,
-      incomePercent,
-      status: 'not-started',
-      statusLabel: 'Not started',
-      forecast: 'No plan set for this category',
-      projected,
-    }
+  let forecast: string
+  switch (result.forecastKind) {
+    case 'over-unplanned':
+      forecast = `Over by ${money(spent)}`
+      break
+    case 'no-plan':
+      forecast = 'No plan set for this category'
+      break
+    case 'over-planned':
+      forecast = `Over by ${money(spent - planned)}`
+      break
+    case 'closed-empty':
+      forecast = 'Nothing spent'
+      break
+    case 'closed-exact':
+      forecast = 'Right on plan'
+      break
+    case 'closed-left':
+      forecast = `Finished with ${money(result.remaining)} left`
+      break
+    case 'used-up':
+      forecast = 'Budget used up — nothing left'
+      break
+    case 'watch-days':
+      forecast = `Likely runs out in ~${result.daysUntilLimit} day${result.daysUntilLimit === 1 ? '' : 's'}`
+      break
+    case 'watch-fast':
+      forecast = 'Spending is moving faster than plan'
+      break
+    case 'open-empty':
+      forecast = hasPace ? 'Ready when you need it' : 'No spending yet'
+      break
+    case 'on-pace-left':
+      forecast = `On pace to finish with ${money(planned - (result.projected ?? 0))} left`
+      break
+    case 'on-track':
+      forecast = 'On track for this cycle'
+      break
   }
 
-  if (spent > planned) {
-    return {
-      remaining,
-      spentPercent,
-      incomePercent,
-      status: 'over-budget',
-      statusLabel: 'Over budget',
-      forecast: `Over by ${money(spent - planned)}`,
-      projected,
-    }
-  }
-
-  const isWatch =
-    spentPercent >= 85 || (projected !== null && projected > planned * 1.1)
-
-  if (isWatch) {
-    const dailySpend = elapsed > 0 ? spent / elapsed : 0
-    const daysUntilLimit =
-      dailySpend > 0 && remaining > 0 ? Math.ceil(remaining / dailySpend) : 0
-
-    return {
-      remaining,
-      spentPercent,
-      incomePercent,
-      status: 'watch',
-      statusLabel: 'Watch',
-      forecast:
-        daysUntilLimit > 0
-          ? `Likely runs out in ~${daysUntilLimit} day${daysUntilLimit === 1 ? '' : 's'}`
-          : 'Spending is moving faster than plan',
-      projected,
-    }
-  }
-
-  if (spent === 0) {
-    return {
-      remaining,
-      spentPercent,
-      incomePercent,
-      status: 'not-started',
-      statusLabel: 'Not started',
-      forecast: hasPace ? 'Ready when you need it' : 'No spending yet',
-      projected,
-    }
-  }
-
-  const projectedRemainder = projected !== null ? planned - projected : null
   return {
-    remaining,
-    spentPercent,
+    remaining: result.remaining,
+    spentPercent: result.spentPercent,
     incomePercent,
-    status: 'on-track',
-    statusLabel: 'On track',
-    forecast:
-      projectedRemainder !== null && projectedRemainder > 0
-        ? `On pace to finish with ${money(projectedRemainder)} left`
-        : 'On track for this cycle',
-    projected,
+    status: result.status,
+    statusLabel: statusLabels[result.status],
+    forecast,
+    projected: result.projected,
   }
 }
 
@@ -453,29 +441,38 @@ function AllocationCard({
   money: BudgetMoney
   onShowTrends: () => void
 }) {
-  const expectedIncome = positiveAmount(cycle.expectedIncome)
   const needs = groupTotal(cycle.categories, 'needs')
   const wants = groupTotal(cycle.categories, 'wants')
   const savings = plannedSavingsTotal(cycle.incomeSources)
   const spendingLimit = positiveAmount(cycle.spendingLimit)
-  const allocated = needs + wants + savings
-  const unallocated = expectedIncome - allocated
-  const segments = [
-    {
-      key: 'needs',
-      label: 'Needs',
-      amount: needs,
-      color: 'var(--lagoon-deep)',
-    },
-    { key: 'wants', label: 'Wants', amount: wants, color: 'var(--coral)' },
-    { key: 'savings', label: 'Savings', amount: savings, color: 'var(--palm)' },
-    {
-      key: 'unallocated',
+  const allocation = computeBudgetAllocation({
+    expectedIncome: cycle.expectedIncome,
+    investmentIncome: cycle.investmentIncome,
+    spendingLimit,
+    needsPlanned: needs,
+    wantsPlanned: wants,
+    plannedSavings: savings,
+  })
+  const { expectedIncome, unallocated } = allocation
+  const segmentMeta = {
+    needs: { label: 'Needs', color: 'var(--lagoon-deep)' },
+    wants: { label: 'Wants', color: 'var(--coral)' },
+    otherSpending: { label: 'Other spending', color: 'var(--lagoon)' },
+    savings: { label: 'Savings', color: 'var(--palm)' },
+    investments: { label: 'Investments', color: 'var(--sea-ink-soft)' },
+    unallocated: {
       label: unallocated < 0 ? 'Planned too much' : 'Not planned yet',
-      amount: Math.abs(unallocated),
       color: unallocated < 0 ? 'var(--coral-deep)' : 'var(--sun)',
     },
-  ]
+  } as const
+  const segments = allocation.segments.map((segment) => ({
+    ...segment,
+    ...segmentMeta[segment.key],
+  }))
+  const barBase = Math.max(
+    expectedIncome,
+    segments.reduce((sum, segment) => sum + segment.amount, 0),
+  )
 
   return (
     <Card variant="panel" glass className="min-w-0 gap-4 p-4 sm:p-5">
@@ -502,11 +499,9 @@ function AllocationCard({
           .map((segment) => `${segment.label} ${money(segment.amount)}`)
           .join(', ')}`}
       >
-        {expectedIncome > 0
+        {barBase > 0
           ? segments.map((segment) => {
-              const width = clampPercent(
-                (segment.amount / expectedIncome) * 100,
-              )
+              const width = clampPercent((segment.amount / barBase) * 100)
               if (width === 0) return null
               return (
                 <span
@@ -521,30 +516,26 @@ function AllocationCard({
       </div>
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-1">
-        {segments.map((segment) => {
-          const percent =
-            expectedIncome > 0 ? (segment.amount / expectedIncome) * 100 : 0
-          return (
-            <div key={segment.key} className="flex min-w-0 items-start gap-2.5">
-              <span
-                className="mt-1.5 size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: segment.color }}
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-[0.8rem] font-semibold text-sea-ink-soft">
-                  {segment.label}
-                </p>
-                <p className="font-bold text-sea-ink tabular-nums">
-                  {money(segment.amount)}{' '}
-                  <span className="text-[0.8rem] font-semibold text-sea-ink-soft">
-                    {formatBudgetPercent(percent)}
-                  </span>
-                </p>
-              </div>
+        {segments.map((segment) => (
+          <div key={segment.key} className="flex min-w-0 items-start gap-2.5">
+            <span
+              className="mt-1.5 size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: segment.color }}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[0.8rem] font-semibold text-sea-ink-soft">
+                {segment.label}
+              </p>
+              <p className="font-bold text-sea-ink tabular-nums">
+                {money(segment.amount)}{' '}
+                <span className="text-[0.8rem] font-semibold text-sea-ink-soft">
+                  {formatBudgetPercent(segment.percent)}
+                </span>
+              </p>
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
       {expectedIncome === 0 ? (
         <p className="rounded-2xl bg-sun/12 px-3.5 py-3 text-sm font-semibold text-sea-ink-soft">
@@ -580,6 +571,14 @@ export function BudgetTrends({
   money: BudgetMoney
   spendChart?: ReactNode
 }) {
+  const needs = groupTotal(cycle.categories, 'needs')
+  const wants = groupTotal(cycle.categories, 'wants')
+  const savings = plannedSavingsTotal(cycle.incomeSources)
+  const unassignedSpending = Math.max(
+    0,
+    positiveAmount(cycle.spendingLimit) - needs - wants,
+  )
+
   return (
     <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start">
       {spendChart ? (
@@ -595,9 +594,10 @@ export function BudgetTrends({
         <SpendingSplit
           cycle={cycle}
           planned={{
-            needs: groupTotal(cycle.categories, 'needs'),
-            wants: groupTotal(cycle.categories, 'wants'),
-            savings: plannedSavingsTotal(cycle.incomeSources),
+            needs,
+            wants,
+            savings,
+            ...(unassignedSpending > 0 ? { other: unassignedSpending } : {}),
           }}
           formatMoney={money}
         />
@@ -763,6 +763,11 @@ function CategoryRow({
         <span className="flex items-center justify-between gap-2">
           <span className="truncate font-semibold text-sea-ink">
             {category.name}
+            {category.archived ? (
+              <span className="ml-1.5 text-xs font-normal text-sea-ink-soft">
+                (archived)
+              </span>
+            ) : null}
           </span>
           <CategoryStatusBadge insight={insight} />
         </span>
@@ -1278,6 +1283,7 @@ function HistoryCard({
 function BudgetEditDialog({
   cycle,
   currency,
+  showCurrencyNote = false,
   open,
   draft,
   onOpenChange,
@@ -1287,6 +1293,7 @@ function BudgetEditDialog({
 }: {
   cycle: BudgetCycle
   currency: string
+  showCurrencyNote?: boolean
   open: boolean
   draft: BudgetDraft | undefined
   onOpenChange: (open: boolean) => void
@@ -1296,6 +1303,7 @@ function BudgetEditDialog({
 }) {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const categories = editableCategories(cycle)
 
   if (!draft) return null
 
@@ -1315,7 +1323,7 @@ function BudgetEditDialog({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const spendingLimit = parseAmount(draft.spendingLimit)
-    const categoryPlans = cycle.categories.map((category) => ({
+    const categoryPlans = categories.map((category) => ({
       categoryId: category.id,
       plannedAmount: parseAmount(draft.categoryPlans[category.id] ?? ''),
     }))
@@ -1372,6 +1380,7 @@ function BudgetEditDialog({
         <DialogDescription>
           Adjust your limit and category amounts. Each new cycle starts with
           what you spent in the previous one.
+          {showCurrencyNote ? ' Plans are edited and saved in kwacha (K).' : ''}
         </DialogDescription>
         <form className="space-y-6" onSubmit={handleSubmit}>
           <section className="space-y-3" aria-labelledby="budget-plan-totals">
@@ -1461,8 +1470,8 @@ function BudgetEditDialog({
               ) : null}
             </div>
             <div className={cn(TRAY, 'divide-y divide-(--line) px-4')}>
-              {cycle.categories.length > 0 ? (
-                cycle.categories.map((category) => (
+              {categories.length > 0 ? (
+                categories.map((category) => (
                   <Label
                     key={category.id}
                     htmlFor={`budget-category-${category.id}`}
@@ -1688,9 +1697,18 @@ export function BudgetPage({
     (category) => category.id === openCategoryId,
   )
   const plannedSavings = plannedSavingsTotal(selectedCycle.incomeSources)
-  const actualSavings = positiveAmount(selectedCycle.actualSavings)
+  const actualSavings = Number.isFinite(selectedCycle.actualSavings)
+    ? (selectedCycle.actualSavings ?? 0)
+    : 0
   const spendingLimit = positiveAmount(selectedCycle.spendingLimit)
-  const unallocated = expectedIncome - plannedSavings - spendingLimit
+  const { unallocated } = computeBudgetAllocation({
+    expectedIncome,
+    investmentIncome,
+    spendingLimit,
+    needsPlanned: groupTotal(selectedCycle.categories, 'needs'),
+    wantsPlanned: groupTotal(selectedCycle.categories, 'wants'),
+    plannedSavings,
+  })
   const totalSpent =
     selectedCycle.actualSpending ??
     selectedCycle.categories.reduce(
@@ -1786,7 +1804,9 @@ export function BudgetPage({
             detail={
               actualSavings > 0
                 ? `${money(actualSavings)} saved so far`
-                : 'Your savings goal this cycle'
+                : actualSavings < 0
+                  ? `${money(Math.abs(actualSavings))} taken from savings`
+                  : 'Your savings goal this cycle'
             }
           />
           <StatTile
@@ -1877,6 +1897,7 @@ export function BudgetPage({
         key={selectedCycle.id}
         cycle={selectedCycle}
         currency={currency}
+        showCurrencyNote={Boolean(formatMoney)}
         open={dialogOpen}
         draft={draft}
         onOpenChange={setDialogOpen}

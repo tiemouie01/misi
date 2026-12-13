@@ -1,8 +1,12 @@
 import { ConvexError } from 'convex/values'
-import { foldSavingsBalance } from '../../shared/savings'
+import {
+  foldSavingsBalance,
+  savingsBalanceAfterReplacement,
+} from '../../shared/savings'
 import { resolveCheckpointForRead } from './checkpoints'
 import { requireSettings, toSavingsMovement } from './core'
 
+import type { SavingsMovement } from '../../shared/savings'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { ReadCtx } from './core'
 
@@ -83,5 +87,29 @@ export async function assertSavingsHasAmount(
   )
   if (amount > savingsBalance) {
     throw new ConvexError('Not enough in savings')
+  }
+}
+
+export async function assertSavingsNonNegativeAfterChange(
+  ctx: ReadCtx,
+  userId: string,
+  excludeTransactionId: Id<'transactions'>,
+  replacement?: SavingsMovement,
+) {
+  const settings = await requireSettings(ctx, userId)
+  const balanceWithoutPrevious = await computeSavingsBalance(
+    ctx,
+    userId,
+    settings,
+    excludeTransactionId,
+  )
+  const nextBalance = savingsBalanceAfterReplacement(
+    balanceWithoutPrevious,
+    replacement,
+  )
+  if (nextBalance < 0) {
+    throw new ConvexError(
+      'Not enough in savings — some of those savings have already been used',
+    )
   }
 }

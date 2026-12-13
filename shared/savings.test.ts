@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   canConfirmEnvelopeMove,
   foldSavingsBalance,
+  savingsBalanceAfterReplacement,
   savingsEnvelopeContribution,
   spendingEnvelopeBalance,
 } from './savings.ts'
@@ -64,4 +65,45 @@ test('moving to savings is allowed even when it overdraws spending', () => {
   assert.equal(canConfirmEnvelopeMove(50, 'toSpending', 40), false)
   assert.equal(canConfirmEnvelopeMove(40, 'toSpending', 40), true)
   assert.equal(canConfirmEnvelopeMove(0, 'toSavings', 40), false)
+})
+
+test('detects when removing or shrinking a toSavings allocation drives savings negative', () => {
+  const movements = [
+    {
+      id: 'auto-save',
+      type: 'allocation' as const,
+      direction: 'toSavings' as const,
+      amount: 220_000,
+    },
+    { id: 'spend', type: 'expense' as const, amount: 40_000 },
+    {
+      id: 'withdraw',
+      type: 'allocation' as const,
+      direction: 'toSpending' as const,
+      amount: 270_000,
+    },
+  ]
+  const balanceWithoutAutoSave = foldSavingsBalance(
+    100_000,
+    movements,
+    'auto-save',
+  )
+  assert.equal(balanceWithoutAutoSave, -210_000)
+  assert.equal(savingsBalanceAfterReplacement(balanceWithoutAutoSave), -210_000)
+  assert.equal(
+    savingsBalanceAfterReplacement(balanceWithoutAutoSave, {
+      type: 'allocation',
+      direction: 'toSavings',
+      amount: 200_000,
+    }),
+    -10_000,
+  )
+  assert.equal(
+    savingsBalanceAfterReplacement(balanceWithoutAutoSave, {
+      type: 'allocation',
+      direction: 'toSavings',
+      amount: 210_000,
+    }),
+    0,
+  )
 })

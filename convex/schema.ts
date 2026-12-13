@@ -166,9 +166,11 @@ export default defineSchema({
   autoSaveEvents: defineTable({
     userId: v.string(),
     transactionId: v.id('transactions'),
+    allocationTransactionId: v.optional(v.id('transactions')),
     status: v.union(v.literal('confirmed'), v.literal('dismissed')),
     amount: v.number(),
   })
     .index('by_user', ['userId'])
-    .index('by_transaction', ['transactionId']),
+    .index('by_transaction', ['transactionId'])
+    .index('by_allocation', ['allocationTransactionId']),
 })

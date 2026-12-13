@@ -67,7 +67,10 @@ export function toBudgetCycles(
       daysElapsed,
       totalDays,
       categories: view.categoryRows
-        .filter((row) => !row.archived)
+        .filter(
+          (row) =>
+            !row.archived || row.actualAmount > 0 || row.plannedAmount > 0,
+        )
         .map((row) => {
           const category = categoriesByKey.get(row.categoryId)
           return {
@@ -77,6 +80,7 @@ export function toBudgetCycles(
             planned: row.plannedAmount,
             spent: row.actualAmount,
             previousSpent: row.previousActualAmount,
+            archived: row.archived,
             icon: category ? resolveCategoryIcon(category.icon) : undefined,
             color: category ? resolveCategoryColor(category.color) : undefined,
           }

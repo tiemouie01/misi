@@ -5,6 +5,7 @@ import {
   arrivedAmountForPlan,
   incomeSourceStatus,
   landedAmountForSource,
+  spendableExpectedIncome,
   summarizeCycleIncome,
   totalActualIncome,
 } from './income.ts'
@@ -161,4 +162,22 @@ test('ticked lines top up actual income without changing expected income', () =>
   assert.equal(summary.actualIncome, 1_250_000)
   assert.equal(summary.expectedIncome, 1_250_000)
   assert.equal(summary.unassignedIncome, 50_000)
+})
+
+test('linked income above plan raises expected income so it never trails actual income', () => {
+  const summary = summarizeCycleIncome({
+    transactions: [{ type: 'income', amount: 1_100_000, sourceId: 'salary' }],
+    plans: [salaryPlan, { ...bonusPlan, markedArrivedAt: 1 }],
+    nonSpendableAccountIds: noInvestments,
+  })
+
+  assert.equal(summary.plannedIncome, 1_200_000)
+  assert.equal(summary.actualIncome, 1_300_000)
+  assert.equal(summary.expectedIncome, 1_300_000)
+})
+
+test('spendable expected income excludes non-spendable investment returns', () => {
+  assert.equal(spendableExpectedIncome(1_450_000, 150_000), 1_300_000)
+  assert.equal(spendableExpectedIncome(100_000, 150_000), 0)
+  assert.equal(spendableExpectedIncome(1_200_000, 0), 1_200_000)
 })
