@@ -33,7 +33,7 @@ export function SpendingSplit({
   formatMoney,
 }: {
   cycle: BudgetCycle
-  planned: { needs: number; wants: number; savings: number }
+  planned: { needs: number; wants: number; savings: number; other?: number }
   formatMoney: (value: number) => string
 }) {
   const plan = splitOf(planned)

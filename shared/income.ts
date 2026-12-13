@@ -70,9 +70,10 @@ export interface CycleIncomeTransaction extends IncomeTransactionRef {
 
 /**
  * The cycle's income picture. Expected income is every planned line (recurring
- * paydays and one-offs) plus whatever arrived without landing on one of them,
- * so it never trails what actually came in. Income that lands on a line is
- * already inside that line's plan, so it is never counted twice.
+ * paydays and one-offs) raised to what actually landed on it when a payday
+ * comes in higher than planned, plus whatever arrived without landing on one of
+ * them, so it never trails what actually came in. Income that lands on a line
+ * is already inside that line's plan, so it is never counted twice.
  *
  * A line ticked off by hand counts as arrived in full, topping actual income
  * up by whatever its linked income has not covered yet.
@@ -80,6 +81,13 @@ export interface CycleIncomeTransaction extends IncomeTransactionRef {
  * `investmentIncome` is the unplanned part that went into accounts outside
  * free to spend (investment returns): it is income, but not spendable yet.
  */
+export function spendableExpectedIncome(
+  expectedIncome: number,
+  investmentIncome = 0,
+) {
+  return Math.max(0, expectedIncome - Math.max(0, investmentIncome))
+}
+
 export function summarizeCycleIncome(input: {
   transactions: readonly CycleIncomeTransaction[]
   plans: readonly IncomePlanRef[]
@@ -112,15 +120,19 @@ export function summarizeCycleIncome(input: {
       investmentIncome += transaction.amount
     }
   }
+  let overPlanIncome = 0
   for (const plan of input.plans) {
     const landed = landedBySource.get(plan.sourceId) ?? 0
     actualIncome += arrivedAmount(landed, plan) - landed
+    if (landed > plan.expectedAmount) {
+      overPlanIncome += landed - plan.expectedAmount
+    }
   }
   return {
     plannedIncome,
     actualIncome,
     unassignedIncome,
     investmentIncome,
-    expectedIncome: plannedIncome + unassignedIncome,
+    expectedIncome: plannedIncome + overPlanIncome + unassignedIncome,
   }
 }

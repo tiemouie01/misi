@@ -83,6 +83,7 @@ import {
 } from './model/debts'
 import {
   assertSavingsHasAmount,
+  assertSavingsNonNegativeAfterChange,
   computeSavingsBalance,
   isSpendableAccount,
 } from './model/savings'
@@ -1119,8 +1120,8 @@ export const budgetOverview = query({
           }
         })
 
-        const totalPlanned = budgets.reduce(
-          (sum, budget) => sum + budget.plannedAmount,
+        const totalPlanned = categoryRows.reduce(
+          (sum, row) => sum + row.plannedAmount,
           0,
         )
         const income = summarizeCycleIncome({
@@ -1465,6 +1466,18 @@ export const deleteTransaction = mutation({
     )
 
     if (transaction.type === 'allocation') {
+      await assertSavingsNonNegativeAfterChange(ctx, user._id, transaction._id)
+      if (transaction.autoSave) {
+        const autoSaveEvent = await ctx.db
+          .query('autoSaveEvents')
+          .withIndex('by_allocation', (q) =>
+            q.eq('allocationTransactionId', transaction._id),
+          )
+          .first()
+        if (autoSaveEvent) {
+          await ctx.db.delete(autoSaveEvent._id)
+        }
+      }
       return await removeTransaction(ctx, user._id, transaction)
     }
 
@@ -1672,6 +1685,24 @@ async function updateAutoSaveTransaction(
   }
 
   assertPositiveAmount(args.amount)
+  await assertSavingsNonNegativeAfterChange(ctx, userId, transaction._id, {
+    type: 'allocation',
+    direction: transaction.direction ?? 'toSavings',
+    amount: args.amount,
+  })
+  const autoSaveEvent = await ctx.db
+    .query('autoSaveEvents')
+    .withIndex('by_allocation', (q) =>
+      q.eq('allocationTransactionId', transaction._id),
+    )
+    .first()
+  if (autoSaveEvent) {
+    const linkedIncome = await ctx.db.get(autoSaveEvent.transactionId)
+    if (linkedIncome && args.amount > linkedIncome.amount) {
+      throw new ConvexError('Auto-save cannot be more than the income amount')
+    }
+    await ctx.db.patch(autoSaveEvent._id, { amount: args.amount })
+  }
   const cycle = await ensureCycleForDate(ctx, userId, args.occurredAt)
 
   await patchTransaction(ctx, userId, transaction, {
@@ -1742,6 +1773,7 @@ export const confirmAutoSave = mutation({
     await ctx.db.insert('autoSaveEvents', {
       userId: user._id,
       transactionId: args.transactionId,
+      allocationTransactionId: transactionId,
       status: 'confirmed',
       amount: args.amount,
     })
