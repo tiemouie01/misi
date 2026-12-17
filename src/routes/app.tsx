@@ -156,10 +156,12 @@ function AppLayout() {
 
   return (
     <QuickAddProvider>
-      <div className="app-ground md:flex">
+      {/* Reserve space for viewport-fixed navigation so Safari never has to
+          reposition sticky glass while scrolling. */}
+      <div className="app-ground [--header-height:calc(env(safe-area-inset-top)+4rem)] [--sidebar-width:16.5rem] sidebar-narrow:[--sidebar-width:6rem]">
         <WaterWaves />
         <AppSidebar cycle={data?.currentCycle} />
-        <div className="min-w-0 flex-1">
+        <div className="pt-(--header-height) transition-[padding-left] duration-200 ease-out motion-reduce:transition-none md:pt-0 md:pl-(--sidebar-width)">
           <AppMobileHeader />
           {setupError && categoryCount === 0 && (
             <p
