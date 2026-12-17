@@ -298,7 +298,7 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
   return (
     <aside
       aria-label="Menu"
-      className="sticky top-0 hidden h-dvh w-66 shrink-0 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex sidebar-narrow:w-24"
+      className="fixed top-0 left-0 z-20 hidden h-dvh w-(--sidebar-width) p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex"
     >
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[28px] border border-white/20 bg-(--ground-b)/55 backdrop-blur-xl backdrop-saturate-150 [--chip-bg:color-mix(in_oklab,var(--ground-a),var(--lagoon)_8%)] [--link-bg-hover:color-mix(in_oklab,var(--ground-a),var(--lagoon)_16%)] px-3 pt-4 pb-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_32px_rgba(6,30,28,0.18)] dark:border-(--line) sidebar-collapsed:px-1.5">
         {/* Fixed width while expanded so the slide clips content instead of
@@ -382,7 +382,7 @@ export function AppMobileHeader() {
   return (
     <header
       data-glass-skip=""
-      className="sticky top-0 z-20 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden"
+      className="fixed inset-x-0 top-0 z-20 flex h-(--header-height) flex-col justify-end px-3 md:hidden"
     >
       <div className="flex h-14 items-center justify-between gap-3 rounded-full border border-(--chip-line) bg-(--header-bg) pr-1.5 pl-2.5 shadow-[inset_0_1px_0_var(--inset-glint),0_8px_24px_rgba(6,30,28,0.22)] backdrop-blur-md">
         <Link
