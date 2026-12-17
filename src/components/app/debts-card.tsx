@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 
-import { sortDebtsByRemaining } from '../../../shared/claim'
+import { sortDebtsByBalance } from '../../../shared/claim'
 
 import { Card } from '#/components/ui/card'
 import { useMoneyFormat } from '#/lib/use-transaction-currency'
@@ -11,7 +11,7 @@ import type { Debt } from '#/lib/app-data'
 
 const SHOWN_DEBTS = 3
 
-/** The largest open debts, each linking to its page. Hidden when none. */
+/** The largest open non-zero debts, each linking to its page. Hidden when none. */
 export function DebtsCard({
   debts,
   className,
@@ -20,7 +20,9 @@ export function DebtsCard({
   className?: string
 }) {
   const money = useMoneyFormat()
-  const open = sortDebtsByRemaining(debts.filter((debt) => !debt.archived))
+  const open = sortDebtsByBalance(
+    debts.filter((debt) => !debt.archived && debt.balance !== 0),
+  )
   if (open.length === 0) return null
 
   return (
@@ -38,7 +40,7 @@ export function DebtsCard({
       </div>
       <ul className="mt-2 space-y-0.5">
         {open.slice(0, SHOWN_DEBTS).map((debt) => {
-          const youOwe = debt.direction === 'you_owe'
+          const youOwe = debt.balance < 0
           return (
             <li key={debt.id}>
               <Link
@@ -60,7 +62,7 @@ export function DebtsCard({
                     youOwe ? 'text-coral-deep' : 'text-palm',
                   )}
                 >
-                  {money(debt.remaining)}
+                  {money(Math.abs(debt.balance))}
                 </span>
                 <ChevronRight className="size-4 text-sea-ink-soft transition-transform group-hover:translate-x-0.5" />
               </Link>

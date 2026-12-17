@@ -56,15 +56,24 @@ export default defineSchema({
     debtId: v.optional(v.id('debts')),
     claimAction: v.optional(
       v.union(
+        v.literal('give'),
+        v.literal('receive'),
+        v.literal('adjust'),
+        // Legacy actions kept temporarily for safe in-place migration.
         v.literal('borrow'),
         v.literal('lend'),
         v.literal('repay'),
         v.literal('collect'),
-        v.literal('adjust'),
       ),
     ),
     adjustPolarity: v.optional(
-      v.union(v.literal('increase'), v.literal('decrease')),
+      v.union(
+        v.literal('toward_owed_to_you'),
+        v.literal('toward_you_owe'),
+        // Legacy polarities kept temporarily for safe in-place migration.
+        v.literal('increase'),
+        v.literal('decrease'),
+      ),
     ),
     direction: v.optional(
       v.union(v.literal('toSavings'), v.literal('toSpending')),
@@ -132,7 +141,11 @@ export default defineSchema({
   debts: defineTable({
     userId: v.string(),
     name: v.string(),
-    direction: v.union(v.literal('you_owe'), v.literal('owed_to_you')),
+    // Optional legacy field kept temporarily for safe in-place migration.
+    direction: v.optional(
+      v.union(v.literal('you_owe'), v.literal('owed_to_you')),
+    ),
+    // Signed opening balance in MWK: > 0 owed to you, < 0 you owe, 0 settled.
     openingBalance: v.number(),
     sortOrder: v.number(),
     archivedAt: v.optional(v.number()),

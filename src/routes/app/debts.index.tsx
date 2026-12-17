@@ -30,7 +30,9 @@ import { formatAmountInput, parseAmount } from '#/lib/onboarding-data'
 import { errorMessage } from '#/lib/error-message'
 
 import type { Id } from '../../../convex/_generated/dataModel'
-import type { Debt, DebtDirection } from '#/lib/app-data'
+import type { Debt } from '#/lib/app-data'
+
+type OpeningSide = 'you_owe' | 'owed_to_you'
 
 const bootstrapQuery = convexQuery(api.misi.bootstrap, {})
 const listDebtsQuery = convexQuery(api.misi.listDebts, {})
@@ -59,7 +61,7 @@ function DebtsPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const [direction, setDirection] = useState<DebtDirection>('you_owe')
+  const [openingSide, setOpeningSide] = useState<OpeningSide>('you_owe')
   const [opening, setOpening] = useState('')
 
   const debts = rows.map(mapDebt)
@@ -73,6 +75,8 @@ function DebtsPage() {
     return filtered.filter((debt) => debt.name.toLowerCase().includes(needle))
   }, [debts, query, showArchived])
 
+  const parsedOpening = parseAmount(opening)
+
   async function invalidate() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: bootstrapQuery.queryKey }),
@@ -85,16 +89,21 @@ function DebtsPage() {
     setError(null)
     setSaving(true)
     try {
+      const signedOpening =
+        parsedOpening === 0
+          ? 0
+          : openingSide === 'you_owe'
+            ? -parsedOpening
+            : parsedOpening
       await createDebt({
         name,
-        direction,
-        openingBalance: parseAmount(opening),
+        openingBalance: signedOpening,
       })
       await invalidate()
       setEditorOpen(false)
       setName('')
       setOpening('')
-      setDirection('you_owe')
+      setOpeningSide('you_owe')
       toast.success('Debt added')
     } catch (caught) {
       setError(errorMessage(caught, 'Unable to add debt'))
@@ -195,7 +204,7 @@ function DebtsPage() {
                   ? 'Try a different name.'
                   : showArchived
                     ? 'Debts you archive will appear here.'
-                    : 'Use Add debt to track a balance.'}
+                    : 'Use Add debt to track a person or loan.'}
               </p>
             </div>
           ) : (
@@ -215,9 +224,10 @@ function DebtsPage() {
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
         <DialogContent sheet>
           <DialogHeader>
-            <DialogTitle>Add a debt</DialogTitle>
+            <DialogTitle>Add a person or loan</DialogTitle>
             <DialogDescription>
-              Enter the current balance for one person or loan.
+              Track one running balance per person, or name formal loans
+              separately (e.g. Dad — Car loan).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -228,36 +238,11 @@ function DebtsPage() {
                 className="mt-2"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. Chisomo"
+                placeholder="e.g. Chisomo or Car loan"
               />
             </div>
-            <fieldset>
-              <legend className="field-label mb-2">Who owes?</legend>
-              <ToggleGroup
-                type="single"
-                className="w-full"
-                value={direction}
-                aria-label="Who owes?"
-                onValueChange={(value) => {
-                  if (value === 'you_owe' || value === 'owed_to_you')
-                    setDirection(value)
-                }}
-              >
-                <ToggleGroupItem value="you_owe" className="h-11 flex-1 px-2">
-                  <ArrowUpRight />
-                  You owe
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="owed_to_you"
-                  className="h-11 flex-1 px-2"
-                >
-                  <ArrowDownLeft />
-                  Owed to you
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </fieldset>
             <div>
-              <Label htmlFor="debt-opening">Opening balance</Label>
+              <Label htmlFor="debt-opening">Starting balance (optional)</Label>
               <Input
                 id="debt-opening"
                 className="mt-2 h-14 text-xl font-bold tabular-nums md:text-xl"
@@ -269,9 +254,40 @@ function DebtsPage() {
                 placeholder="0"
               />
               <p className="mt-1.5 text-xs text-sea-ink-soft">
-                This amount won’t change any account balance.
+                Leave at 0 to start fresh and log movements. This won’t change
+                any account balance.
               </p>
             </div>
+            {parsedOpening > 0 && (
+              <fieldset>
+                <legend className="field-label mb-2">
+                  Who owes this starting balance?
+                </legend>
+                <ToggleGroup
+                  type="single"
+                  className="w-full"
+                  value={openingSide}
+                  aria-label="Who owes this starting balance?"
+                  onValueChange={(value) => {
+                    if (value === 'you_owe' || value === 'owed_to_you') {
+                      setOpeningSide(value)
+                    }
+                  }}
+                >
+                  <ToggleGroupItem value="you_owe" className="h-11 flex-1 px-2">
+                    <ArrowUpRight />
+                    You owe
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="owed_to_you"
+                    className="h-11 flex-1 px-2"
+                  >
+                    <ArrowDownLeft />
+                    Owed to you
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </fieldset>
+            )}
             {error && (
               <p
                 role="alert"

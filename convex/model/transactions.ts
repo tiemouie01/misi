@@ -1,10 +1,8 @@
 import { ConvexError } from 'convex/values'
 import {
   assertDebtClaimMutable,
-  claimActionMatchesDirection,
   claimAllowsFromSavings,
   claimForbidsAccount,
-  claimRequiresAccount,
 } from '../../shared/claim'
 import {
   accountBalanceImpacts,
@@ -18,9 +16,16 @@ import {
   requireOwnedAccount,
   requireSettings,
 } from './core'
-import { requireOwnedDebt } from './debts'
+import {
+  assertUniqueDebtName,
+  requireOwnedDebt,
+  validateDebtName,
+} from './debts'
 
-import type { AdjustPolarity, ClaimAction } from '../../shared/claim'
+import type {
+  StoredAdjustPolarity,
+  StoredClaimAction,
+} from '../../shared/claim'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import type { ReadCtx } from './core'
@@ -33,8 +38,10 @@ export type TransactionInput = {
   toAccountId?: Id<'accounts'>
   sourceId?: Id<'incomeSources'>
   debtId?: Id<'debts'>
-  claimAction?: ClaimAction
-  adjustPolarity?: AdjustPolarity
+  newDebtName?: string
+  restoreArchivedDebt?: boolean
+  claimAction?: StoredClaimAction
+  adjustPolarity?: StoredAdjustPolarity
   excludeFromBudget?: boolean
   fxRate?: number
 }
@@ -42,15 +49,20 @@ export type TransactionInput = {
 function assertFromSavingsType(
   type: Doc<'transactions'>['type'],
   fromSavings: boolean | undefined,
-  claimAction?: ClaimAction,
+  claimAction?: StoredClaimAction,
+  hasAccount?: boolean,
 ) {
   if (!fromSavings) return
   if (type === 'expense' || type === 'transfer') return
-  if (type === 'claim' && claimAction && claimAllowsFromSavings(claimAction)) {
+  if (
+    type === 'claim' &&
+    claimAction &&
+    claimAllowsFromSavings(claimAction, Boolean(hasAccount))
+  ) {
     return
   }
   throw new Error(
-    'Savings spending is only valid for expenses, transfers, and debt repayments or loans',
+    'Savings spending is only valid for expenses, transfers, and debt payments from an account',
   )
 }
 
@@ -58,9 +70,10 @@ export function resolveEnvelopeFields(
   type: Doc<'transactions'>['type'],
   fromSavings: boolean | undefined,
   excludeFromBudget: boolean | undefined,
-  claimAction?: ClaimAction,
+  claimAction?: StoredClaimAction,
+  hasAccount?: boolean,
 ) {
-  assertFromSavingsType(type, fromSavings, claimAction)
+  assertFromSavingsType(type, fromSavings, claimAction, hasAccount)
   return {
     walletId: fromSavings ? 'savings' : 'spending',
     excludeFromBudget:
@@ -190,8 +203,11 @@ async function validateClaimInput(
     allowArchivedAccountId?: Id<'accounts'>
   },
 ) {
-  if (!input.debtId) {
-    throw new Error('A debt is required')
+  if (input.debtId && input.newDebtName !== undefined) {
+    throw new Error('Choose either an existing debt or a new debt name')
+  }
+  if (!input.debtId && input.newDebtName === undefined) {
+    throw new ConvexError('Choose a person or enter a new name')
   }
   if (!input.claimAction) {
     throw new Error('A claim action is required')
@@ -208,26 +224,30 @@ async function validateClaimInput(
   if (input.claimAction === 'adjust') {
     if (!input.adjustPolarity) {
       throw new ConvexError(
-        'Choose whether this adjustment increases or decreases the remaining balance',
+        'Choose which way this adjustment shifts the balance',
       )
     }
   } else if (input.adjustPolarity) {
     throw new Error('Adjust polarity is only valid for adjustments')
   }
 
-  const debt = await requireOwnedDebt(ctx, userId, input.debtId)
-  if (debt.archivedAt !== undefined && !options?.allowArchived) {
-    throw new ConvexError('Unarchive this debt before logging a movement')
-  }
-  if (!claimActionMatchesDirection(input.claimAction, debt.direction)) {
-    throw new Error('That action does not match this debt')
+  if (input.newDebtName !== undefined) {
+    const name = validateDebtName(input.newDebtName)
+    await assertUniqueDebtName(ctx, userId, name)
+  } else if (input.debtId) {
+    const debt = await requireOwnedDebt(ctx, userId, input.debtId)
+    if (debt.archivedAt !== undefined) {
+      if (input.restoreArchivedDebt) {
+        const name = validateDebtName(debt.name)
+        await assertUniqueDebtName(ctx, userId, name, debt._id)
+      } else if (!options?.allowArchived) {
+        throw new ConvexError('Unarchive this debt before logging a movement')
+      }
+    }
   }
 
   if (claimForbidsAccount(input.claimAction) && input.accountId) {
     throw new Error('Adjustments cannot be tied to an account')
-  }
-  if (claimRequiresAccount(input.claimAction) && !input.accountId) {
-    throw new Error('An account is required')
   }
   if (input.accountId) {
     const account = await requireActiveAccount(
@@ -285,7 +305,13 @@ export async function validateTransactionInput(
     return
   }
 
-  if (input.debtId || input.claimAction || input.adjustPolarity) {
+  if (
+    input.debtId ||
+    input.newDebtName !== undefined ||
+    input.restoreArchivedDebt ||
+    input.claimAction ||
+    input.adjustPolarity
+  ) {
     throw new Error('Debt fields are only valid for claim transactions')
   }
 

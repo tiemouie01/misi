@@ -1,11 +1,18 @@
 import { ConvexError } from 'convex/values'
 import { checkpointDebtOpeningBalance } from '../../shared/checkpoints'
-import { computeClaimRemaining } from '../../shared/claim'
+import {
+  computeDebtBalance,
+  normalizeAdjustPolarity,
+  normalizeClaimAction,
+  normalizeDebtOpeningBalance,
+  roundDebtMoney,
+} from '../../shared/claim'
 import { resolveCheckpointForRead } from './checkpoints'
 import { toClaimMovement } from './core'
 
 import type { AdjustPolarity, ClaimAction } from '../../shared/claim'
 import type { Doc, Id } from '../_generated/dataModel'
+import type { MutationCtx } from '../_generated/server'
 import type { ReadCtx } from './core'
 
 export function validateDebtName(name: string) {
@@ -14,12 +21,11 @@ export function validateDebtName(name: string) {
   return trimmed
 }
 
-/** Names are unique per direction: you can owe Ama and have Ama owe you. */
+/** Active debt names are unique per user (case-insensitive). */
 export async function assertUniqueDebtName(
   ctx: ReadCtx,
   userId: string,
   name: string,
-  direction: Doc<'debts'>['direction'],
   excludeId?: Id<'debts'>,
 ) {
   const debts = await ctx.db
@@ -30,12 +36,10 @@ export async function assertUniqueDebtName(
     (debt) =>
       debt._id !== excludeId &&
       debt.archivedAt === undefined &&
-      debt.direction === direction &&
       debt.name.toLowerCase() === name.toLowerCase(),
   )
   if (duplicate) {
-    const label = direction === 'you_owe' ? 'You owe' : 'Owed to you'
-    throw new ConvexError(`A debt named ${name} already exists under ${label}`)
+    throw new ConvexError(`A debt named ${name} already exists`)
   }
 }
 
@@ -68,12 +72,42 @@ export async function getClaimMovements(
 }
 
 /**
- * Same shape as computeSavingsBalance: resume from the checkpoint's remaining
- * for this debt rather than replaying every claim ever made against it. A debt
- * created after the checkpoint has no entry, and its opening balance is already
- * the correct starting point.
+ * Ensures any legacy claim movements on `debt` are rewritten to canonical
+ * signed actions/polarities before removing `debt.direction`.
  */
-export async function computeDebtRemaining(
+export async function normalizeLegacyDebtMovements(
+  ctx: MutationCtx,
+  userId: string,
+  debt: Doc<'debts'>,
+) {
+  if (debt.direction === undefined) return
+  const claims = await getClaimMovements(ctx, userId, debt._id)
+  for (const claim of claims) {
+    if (!claim.claimAction) continue
+    const nextAction = normalizeClaimAction(claim.claimAction)
+    const nextPolarity =
+      nextAction === 'adjust'
+        ? normalizeAdjustPolarity(claim.adjustPolarity, debt.direction)
+        : undefined
+    if (
+      claim.claimAction !== nextAction ||
+      claim.adjustPolarity !== nextPolarity
+    ) {
+      await ctx.db.patch(claim._id, {
+        claimAction: nextAction,
+        adjustPolarity: nextPolarity,
+      })
+    }
+  }
+}
+
+/**
+ * Same shape as computeSavingsBalance: resume from the checkpoint's signed
+ * balance for this debt rather than replaying every claim ever made against it.
+ * For pre-migration debts (still carrying `direction`), both the checkpoint
+ * entry and movements are normalized on the fly so reads never drift.
+ */
+export async function computeDebtBalanceFromDb(
   ctx: ReadCtx,
   userId: string,
   debt: Doc<'debts'>,
@@ -91,39 +125,31 @@ export async function computeDebtRemaining(
     excludeTransactionId,
     checkpoint,
   )
-  const openingBalance = checkpointDebtOpeningBalance(
+  const rawOpening = checkpointDebtOpeningBalance(
     resolvedCheckpoint?.debtRemaining ?? [],
     debt._id,
     debt.openingBalance,
   )
+  const openingBalance = normalizeDebtOpeningBalance(rawOpening, debt.direction)
   const movements = (
     await getClaimMovements(ctx, userId, debt._id, resolvedCheckpoint?.asOf)
-  ).map(toClaimMovement)
-  const remaining = computeClaimRemaining(
+  ).map((movement) => toClaimMovement(movement, debt.direction))
+  const balance = computeDebtBalance(
     openingBalance,
     movements,
     excludeTransactionId,
   )
-  if (!replacement) return remaining
-  return (
-    Math.round(
-      (remaining +
-        computeClaimRemaining(0, [
-          {
-            action: replacement.action,
-            amount: replacement.amount,
-            adjustPolarity: replacement.adjustPolarity,
-          },
-        ])) *
-        100,
-    ) / 100
+  if (!replacement) return balance
+  return roundDebtMoney(
+    balance +
+      computeDebtBalance(0, [
+        {
+          action: replacement.action,
+          amount: replacement.amount,
+          adjustPolarity: replacement.adjustPolarity,
+        },
+      ]),
   )
-}
-
-export function assertRemainingNonNegative(remaining: number) {
-  if (remaining < 0) {
-    throw new ConvexError('This would take the remaining balance below zero')
-  }
 }
 
 export async function presentDebt(
@@ -132,7 +158,7 @@ export async function presentDebt(
   debt: Doc<'debts'>,
   checkpoint?: Doc<'cycleCheckpoints'> | null,
 ) {
-  const remaining = await computeDebtRemaining(
+  const balance = await computeDebtBalanceFromDb(
     ctx,
     userId,
     debt,
@@ -143,9 +169,11 @@ export async function presentDebt(
   return {
     _id: debt._id,
     name: debt.name,
-    direction: debt.direction,
-    openingBalance: debt.openingBalance,
-    remaining,
+    openingBalance: normalizeDebtOpeningBalance(
+      debt.openingBalance,
+      debt.direction,
+    ),
+    balance,
     archivedAt: debt.archivedAt,
     sortOrder: debt.sortOrder,
   }

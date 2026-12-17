@@ -1,7 +1,7 @@
 import { insertAtPosition } from 'convex/react'
 
 import { api } from '../../convex/_generated/api'
-import { computeClaimRemaining, sortDebtsByRemaining } from '../../shared/claim'
+import { computeDebtBalance, sortDebtsByBalance } from '../../shared/claim'
 import { accountBalanceImpacts, roundMoney } from '../../shared/fx'
 import { foldSavingsBalance } from '../../shared/savings'
 
@@ -59,9 +59,14 @@ export function addTransactionOptimistically(
 
   const now = Date.now()
   const fromSavings = args.fromSavings === true
+  const newDebtName = args.newDebtName?.trim()
   const debt = args.debtId
     ? bootstrap.debts.find((candidate) => candidate._id === args.debtId)
     : undefined
+  const optimisticDebtId =
+    args.type === 'claim' && !args.debtId && newDebtName
+      ? (`optimistic-debt-${now}-${Math.random()}` as Id<'debts'>)
+      : args.debtId
   const touchesUsd = bootstrap.accounts.some(
     (account) =>
       account.currency === 'USD' &&
@@ -76,11 +81,14 @@ export function addTransactionOptimistically(
     type: args.type,
     amount: args.amount,
     fxRate: touchesUsd ? settings.usdRate : undefined,
-    payee: args.type === 'claim' && debt ? debt.name : args.payee,
+    payee:
+      args.type === 'claim'
+        ? (debt?.name ?? (newDebtName || args.payee))
+        : args.payee,
     categoryId: args.categoryId,
     accountId: args.accountId,
     toAccountId: args.toAccountId,
-    debtId: args.debtId,
+    debtId: optimisticDebtId,
     claimAction: args.claimAction,
     adjustPolarity: args.adjustPolarity,
     walletId: fromSavings ? 'savings' : 'spending',
@@ -107,6 +115,51 @@ export function addTransactionOptimistically(
     transaction.occurredAt <= cycle.endsAt
   const claimAction = transaction.claimAction
 
+  const nextDebts = (() => {
+    if (!claimAction) return bootstrap.debts
+    if (debt) {
+      return sortDebtsByBalance(
+        bootstrap.debts.map((candidate) =>
+          candidate === debt
+            ? {
+                ...candidate,
+                archivedAt: args.restoreArchivedDebt
+                  ? undefined
+                  : candidate.archivedAt,
+                balance: computeDebtBalance(candidate.balance, [
+                  {
+                    action: claimAction,
+                    amount: transaction.amount,
+                    adjustPolarity: transaction.adjustPolarity,
+                  },
+                ]),
+              }
+            : candidate,
+        ),
+      )
+    }
+    if (newDebtName && optimisticDebtId) {
+      return sortDebtsByBalance([
+        ...bootstrap.debts,
+        {
+          _id: optimisticDebtId,
+          name: newDebtName,
+          openingBalance: 0,
+          balance: computeDebtBalance(0, [
+            {
+              action: claimAction,
+              amount: transaction.amount,
+              adjustPolarity: transaction.adjustPolarity,
+            },
+          ]),
+          archivedAt: undefined,
+          sortOrder: bootstrap.debts.length,
+        },
+      ])
+    }
+    return bootstrap.debts
+  })()
+
   localStore.setQuery(
     api.misi.bootstrap,
     {},
@@ -122,25 +175,7 @@ export function addTransactionOptimistically(
         bootstrap.savingsBalance !== null && fromSavings
           ? foldSavingsBalance(bootstrap.savingsBalance, [transaction])
           : bootstrap.savingsBalance,
-      debts:
-        debt && claimAction
-          ? sortDebtsByRemaining(
-              bootstrap.debts.map((candidate) =>
-                candidate === debt
-                  ? {
-                      ...candidate,
-                      remaining: computeClaimRemaining(candidate.remaining, [
-                        {
-                          action: claimAction,
-                          amount: transaction.amount,
-                          adjustPolarity: transaction.adjustPolarity,
-                        },
-                      ]),
-                    }
-                  : candidate,
-              ),
-            )
-          : bootstrap.debts,
+      debts: nextDebts,
     },
   )
 }

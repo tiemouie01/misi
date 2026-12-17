@@ -1,3 +1,8 @@
+import {
+  normalizeAdjustPolarity,
+  normalizeClaimAction,
+} from '../../shared/claim'
+
 import type { Doc } from '../../convex/_generated/dataModel'
 import type { QuickAddInitial, Txn } from '#/lib/app-data'
 
@@ -60,8 +65,12 @@ export function toTxn(transaction: Doc<'transactions'>, now: number): Txn {
     occurredAt: transaction.occurredAt,
     day: transactionDayLabel(transaction.occurredAt, now),
     debtId: transaction.debtId,
-    claimAction: transaction.claimAction,
-    adjustPolarity: transaction.adjustPolarity,
+    claimAction: transaction.claimAction
+      ? normalizeClaimAction(transaction.claimAction)
+      : undefined,
+    adjustPolarity: transaction.adjustPolarity
+      ? normalizeAdjustPolarity(transaction.adjustPolarity)
+      : undefined,
     adjustment: transaction.adjustment ? true : undefined,
     autoSave: transaction.autoSave ? true : undefined,
   }
@@ -87,7 +96,11 @@ export function editInitialFromTxn(transaction: Txn): QuickAddInitial {
     fromSavings:
       transaction.walletId === 'savings' && transaction.type !== 'allocation',
     debtId: transaction.debtId,
-    claimAction: transaction.claimAction,
-    adjustPolarity: transaction.adjustPolarity,
+    claimAction: transaction.claimAction
+      ? normalizeClaimAction(transaction.claimAction)
+      : undefined,
+    adjustPolarity: transaction.adjustPolarity
+      ? normalizeAdjustPolarity(transaction.adjustPolarity)
+      : undefined,
   }
 }

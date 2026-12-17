@@ -1,4 +1,5 @@
 import { ConvexError } from 'convex/values'
+import type { LegacyDebtDirection } from '../../shared/claim'
 import type { SavingsMovement } from '../../shared/savings'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -14,6 +15,12 @@ export function assertPositiveAmount(amount: number) {
 export function assertNonnegativeFinite(value: number, label: string) {
   if (!Number.isFinite(value) || value < 0) {
     throw new ConvexError(`${label} must be zero or more`)
+  }
+}
+
+export function assertFiniteAmount(value: number, label: string) {
+  if (!Number.isFinite(value)) {
+    throw new ConvexError(`${label} must be a valid number`)
   }
 }
 
@@ -48,7 +55,10 @@ export async function requireOwnedAccount(
   return account
 }
 
-export function toClaimMovement(transaction: Doc<'transactions'>) {
+export function toClaimMovement(
+  transaction: Doc<'transactions'>,
+  legacyDirection?: LegacyDebtDirection,
+) {
   if (!transaction.claimAction) {
     throw new Error('Claim transaction is missing an action')
   }
@@ -57,6 +67,7 @@ export function toClaimMovement(transaction: Doc<'transactions'>) {
     action: transaction.claimAction,
     amount: transaction.amount,
     adjustPolarity: transaction.adjustPolarity,
+    legacyDirection,
   }
 }
 

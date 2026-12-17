@@ -13,8 +13,13 @@ import {
 } from '../shared/budget-rollover'
 import {
   assertDebtOpeningBalanceMutable,
-  computeClaimRemaining,
-  sortDebtsByRemaining,
+  computeRunningHistory,
+  normalizeAdjustPolarity,
+  normalizeClaimAction,
+  normalizeDebtOpeningBalance,
+  roundDebtMoney,
+  sortDebtsByBalance,
+  summarizeDebtFlows,
 } from '../shared/claim'
 import { resolveCyclePeriod } from '../shared/cycle-period'
 import { currencyToMwk, roundMoney } from '../shared/fx'
@@ -52,12 +57,12 @@ import {
   removeTransaction,
 } from './model/checkpoints'
 import {
+  assertFiniteAmount,
   assertNonnegativeFinite,
   assertPositiveAmount,
   getSettings,
   requireOwnedAccount,
   requireSettings,
-  toClaimMovement,
 } from './model/core'
 import {
   assertCategoryPlansFitLimit,
@@ -73,10 +78,10 @@ import {
   validateCycleIncomePlans,
 } from './model/cycles'
 import {
-  assertRemainingNonNegative,
   assertUniqueDebtName,
-  computeDebtRemaining,
+  computeDebtBalanceFromDb,
   getClaimMovements,
+  normalizeLegacyDebtMovements,
   presentDebt,
   requireOwnedDebt,
   validateDebtName,
@@ -142,21 +147,14 @@ const transactionType = v.union(
 )
 
 const claimActionValidator = v.union(
-  v.literal('borrow'),
-  v.literal('lend'),
-  v.literal('repay'),
-  v.literal('collect'),
+  v.literal('give'),
+  v.literal('receive'),
   v.literal('adjust'),
 )
 
 const adjustPolarityValidator = v.union(
-  v.literal('increase'),
-  v.literal('decrease'),
-)
-
-const debtDirectionValidator = v.union(
-  v.literal('you_owe'),
-  v.literal('owed_to_you'),
+  v.literal('toward_owed_to_you'),
+  v.literal('toward_you_owe'),
 )
 
 const accountKind = onboardingAccount.fields.kind
@@ -230,7 +228,7 @@ async function loadBootstrapData(
   const [debts, cycleData, savingsBalance] = await Promise.all([
     Promise.all(
       debtDocs.map((debt) => presentDebt(ctx, userId, debt, checkpoint)),
-    ).then(sortDebtsByRemaining),
+    ).then(sortDebtsByBalance),
     currentCycle
       ? Promise.all([
           ctx.db
@@ -1249,6 +1247,8 @@ export const addTransaction = mutation({
     accountId: v.optional(v.id('accounts')),
     toAccountId: v.optional(v.id('accounts')),
     debtId: v.optional(v.id('debts')),
+    newDebtName: v.optional(v.string()),
+    restoreArchivedDebt: v.optional(v.boolean()),
     claimAction: v.optional(claimActionValidator),
     adjustPolarity: v.optional(adjustPolarityValidator),
     items: v.optional(v.string()),
@@ -1266,47 +1266,58 @@ export const addTransaction = mutation({
       args.fromSavings,
       args.excludeFromBudget,
       args.claimAction,
+      Boolean(args.accountId),
     )
     const draft = {
       ...args,
       excludeFromBudget: envelope.excludeFromBudget,
     }
     await validateTransactionInput(ctx, user._id, draft)
-    if (args.type === 'claim' && args.debtId && args.claimAction) {
-      const debt = await requireOwnedDebt(ctx, user._id, args.debtId)
-      const remaining = await computeDebtRemaining(
-        ctx,
-        user._id,
-        debt,
-        undefined,
-        {
-          action: args.claimAction,
-          amount: args.amount,
-          adjustPolarity: args.adjustPolarity,
-        },
-      )
-      assertRemainingNonNegative(remaining)
-    }
     if (args.fromSavings) {
       await assertSavingsHasAmount(ctx, user._id, args.amount)
     }
+
+    let resolvedDebtId = args.debtId
+    let resolvedPayee = args.payee
+    if (args.type === 'claim') {
+      if (args.newDebtName !== undefined) {
+        const name = validateDebtName(args.newDebtName)
+        const existing = await ctx.db
+          .query('debts')
+          .withIndex('by_user', (q) => q.eq('userId', user._id))
+          .collect()
+        resolvedDebtId = await ctx.db.insert('debts', {
+          userId: user._id,
+          name,
+          openingBalance: 0,
+          sortOrder: existing.length,
+        })
+        resolvedPayee = name
+      } else if (resolvedDebtId) {
+        const debt = await requireOwnedDebt(ctx, user._id, resolvedDebtId)
+        if (debt.archivedAt !== undefined && args.restoreArchivedDebt) {
+          await ctx.db.patch(debt._id, { archivedAt: undefined })
+        }
+        resolvedPayee = debt.name
+      }
+    }
+
     const cycle = await ensureCycleForDate(ctx, user._id, occurredAt)
-    const input = await withCapturedFxRate(ctx, user._id, draft)
-    const payee =
-      args.type === 'claim' && args.debtId
-        ? (await requireOwnedDebt(ctx, user._id, args.debtId)).name
-        : args.payee
+    const input = await withCapturedFxRate(ctx, user._id, {
+      ...draft,
+      debtId: resolvedDebtId,
+    })
 
     const transactionId = await insertTransaction(ctx, user._id, {
       userId: user._id,
       cycleId: cycle._id,
       type: args.type,
       amount: args.amount,
-      payee,
+      payee: resolvedPayee,
       categoryId: args.categoryId,
       accountId: args.accountId,
       toAccountId: args.toAccountId,
-      debtId: args.debtId,
+      debtId: resolvedDebtId,
       claimAction: args.claimAction,
       adjustPolarity: args.adjustPolarity,
       walletId: envelope.walletId,
@@ -1371,24 +1382,38 @@ export const updateTransaction = mutation({
     const type = transaction.type === 'claim' ? 'claim' : args.type
     const debtId =
       transaction.type === 'claim' ? transaction.debtId : args.debtId
+    const debt =
+      type === 'claim' && debtId
+        ? await requireOwnedDebt(ctx, user._id, debtId)
+        : null
     const claimAction =
-      transaction.type === 'claim' ? transaction.claimAction : args.claimAction
+      type === 'claim'
+        ? (args.claimAction ??
+          (transaction.claimAction
+            ? normalizeClaimAction(transaction.claimAction)
+            : undefined))
+        : args.claimAction
     const adjustPolarity =
       type === 'claim' && claimAction === 'adjust'
-        ? (args.adjustPolarity ?? transaction.adjustPolarity)
+        ? (args.adjustPolarity ??
+          normalizeAdjustPolarity(transaction.adjustPolarity, debt?.direction))
         : type === 'claim'
           ? undefined
           : args.adjustPolarity
+    const accountId =
+      type === 'claim' && claimAction === 'adjust' ? undefined : args.accountId
 
     const envelope = resolveEnvelopeFields(
       type,
       args.fromSavings,
       args.excludeFromBudget,
       claimAction,
+      Boolean(accountId),
     )
     const nextInput = await withCapturedFxRate(ctx, user._id, {
       ...args,
       type,
+      accountId,
       debtId,
       claimAction,
       adjustPolarity,
@@ -1403,21 +1428,6 @@ export const updateTransaction = mutation({
         toAccountId: transaction.toAccountId,
       },
     })
-    if (type === 'claim' && debtId && claimAction) {
-      const debt = await requireOwnedDebt(ctx, user._id, debtId)
-      const remaining = await computeDebtRemaining(
-        ctx,
-        user._id,
-        debt,
-        transaction._id,
-        {
-          action: claimAction,
-          amount: args.amount,
-          adjustPolarity,
-        },
-      )
-      assertRemainingNonNegative(remaining)
-    }
     if (args.fromSavings) {
       await assertSavingsHasAmount(ctx, user._id, args.amount, transaction._id)
     }
@@ -1428,13 +1438,14 @@ export const updateTransaction = mutation({
       transaction,
       nextInput,
     )
-    const payee = type === 'claim' ? transaction.payee : args.payee
+    const payee =
+      type === 'claim' ? (debt?.name ?? transaction.payee) : args.payee
     await patchTransaction(ctx, user._id, transaction, {
       type,
       amount: args.amount,
       payee,
       categoryId: args.categoryId,
-      accountId: args.accountId,
+      accountId,
       toAccountId: args.toAccountId,
       debtId,
       claimAction,
@@ -1482,16 +1493,6 @@ export const deleteTransaction = mutation({
     }
 
     await assertMutableUserTransaction(ctx, transaction, 'deleted')
-    if (transaction.type === 'claim' && transaction.debtId) {
-      const debt = await requireOwnedDebt(ctx, user._id, transaction.debtId)
-      const remaining = await computeDebtRemaining(
-        ctx,
-        user._id,
-        debt,
-        transaction._id,
-      )
-      assertRemainingNonNegative(remaining)
-    }
     await applyTransactionBalanceTransition(ctx, user._id, transaction, null)
     return await removeTransaction(ctx, user._id, transaction)
   },
@@ -1508,7 +1509,7 @@ export const listDebts = query({
         .collect(),
       latestCheckpoint(ctx, user._id),
     ])
-    return sortDebtsByRemaining(
+    return sortDebtsByBalance(
       await Promise.all(
         debts.map((debt) => presentDebt(ctx, user._id, debt, checkpoint)),
       ),
@@ -1525,25 +1526,48 @@ export const getDebt = query({
       latestCheckpoint(ctx, user._id),
     ])
     const presented = await presentDebt(ctx, user._id, debt, checkpoint)
-    const movements = (await getClaimMovements(ctx, user._id, debt._id)).sort(
-      (left, right) => right.occurredAt - left.occurredAt,
-    )
-    return { ...presented, movements }
+    const rawMovements = await getClaimMovements(ctx, user._id, debt._id)
+    const normalized = rawMovements.map((transaction) => {
+      const action = transaction.claimAction
+        ? normalizeClaimAction(transaction.claimAction)
+        : ('give' as const)
+      const adjustPolarity =
+        action === 'adjust'
+          ? normalizeAdjustPolarity(transaction.adjustPolarity, debt.direction)
+          : undefined
+      return {
+        ...transaction,
+        claimAction: action,
+        adjustPolarity,
+        action,
+        createdAt: transaction._creationTime,
+      }
+    })
+    const flows = summarizeDebtFlows(normalized)
+    const movements = computeRunningHistory(
+      presented.openingBalance,
+      normalized,
+    ).map(({ action: _action, createdAt: _createdAt, ...movement }) => movement)
+    return {
+      ...presented,
+      totalGiven: flows.totalGiven,
+      totalReceived: flows.totalReceived,
+      movements,
+    }
   },
 })
 
 export const createDebt = mutation({
   args: {
     name: v.string(),
-    direction: debtDirectionValidator,
     openingBalance: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const user = await requireAuthUser(ctx)
     const name = validateDebtName(args.name)
-    await assertUniqueDebtName(ctx, user._id, name, args.direction)
-    const openingBalance = args.openingBalance ?? 0
-    assertNonnegativeFinite(openingBalance, 'Opening balance')
+    await assertUniqueDebtName(ctx, user._id, name)
+    const openingBalance = roundDebtMoney(args.openingBalance ?? 0)
+    assertFiniteAmount(openingBalance, 'Opening balance')
     const existing = await ctx.db
       .query('debts')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
@@ -1551,7 +1575,6 @@ export const createDebt = mutation({
     return await ctx.db.insert('debts', {
       userId: user._id,
       name,
-      direction: args.direction,
       openingBalance,
       sortOrder: existing.length,
     })
@@ -1573,20 +1596,21 @@ export const updateDebt = mutation({
     const patch: {
       name?: string
       openingBalance?: number
+      direction?: undefined
     } = {}
     if (args.name !== undefined) {
       const name = validateDebtName(args.name)
-      await assertUniqueDebtName(ctx, user._id, name, debt.direction, debt._id)
+      await assertUniqueDebtName(ctx, user._id, name, debt._id)
       patch.name = name
     }
     if (args.openingBalance !== undefined) {
-      assertNonnegativeFinite(args.openingBalance, 'Opening balance')
-      const remaining = computeClaimRemaining(
-        args.openingBalance,
-        (await getClaimMovements(ctx, user._id, debt._id)).map(toClaimMovement),
-      )
-      assertRemainingNonNegative(remaining)
-      patch.openingBalance = args.openingBalance
+      const openingBalance = roundDebtMoney(args.openingBalance)
+      assertFiniteAmount(openingBalance, 'Opening balance')
+      if (debt.direction !== undefined) {
+        await normalizeLegacyDebtMovements(ctx, user._id, debt)
+        patch.direction = undefined
+      }
+      patch.openingBalance = openingBalance
       await invalidateAllCheckpoints(ctx, user._id)
     }
     if (Object.keys(patch).length > 0) {
@@ -1608,10 +1632,10 @@ export const archiveDebt = mutation({
     const user = await requireAuthUser(ctx)
     const debt = await requireOwnedDebt(ctx, user._id, args.debtId)
     if (debt.archivedAt !== undefined) return debt._id
-    const remaining = await computeDebtRemaining(ctx, user._id, debt)
-    if (remaining !== 0) {
+    const balance = await computeDebtBalanceFromDb(ctx, user._id, debt)
+    if (balance !== 0) {
       throw new ConvexError(
-        'Settle or adjust the remaining balance to zero before archiving',
+        'Settle or adjust the balance to zero before archiving',
       )
     }
     await ctx.db.patch(debt._id, { archivedAt: Date.now() })
@@ -1626,7 +1650,7 @@ export const restoreDebt = mutation({
     const debt = await requireOwnedDebt(ctx, user._id, args.debtId)
     if (debt.archivedAt === undefined) return debt._id
     const name = validateDebtName(debt.name)
-    await assertUniqueDebtName(ctx, user._id, name, debt.direction, debt._id)
+    await assertUniqueDebtName(ctx, user._id, name, debt._id)
     await ctx.db.patch(debt._id, { archivedAt: undefined })
     return debt._id
   },
@@ -1646,13 +1670,17 @@ export const mergeDebt = mutation({
     if (source.archivedAt !== undefined || target.archivedAt !== undefined) {
       throw new ConvexError('Restore archived debts before merging')
     }
-    if (source.direction !== target.direction) {
-      throw new ConvexError('Only debts in the same direction can be merged')
+    if (target.direction !== undefined) {
+      await normalizeLegacyDebtMovements(ctx, user._id, target)
     }
     await mergeDebtClaims(ctx, user._id, source, target)
+    const combinedOpening = roundDebtMoney(
+      normalizeDebtOpeningBalance(target.openingBalance, target.direction) +
+        normalizeDebtOpeningBalance(source.openingBalance, source.direction),
+    )
     await ctx.db.patch(target._id, {
-      openingBalance:
-        Math.round((target.openingBalance + source.openingBalance) * 100) / 100,
+      openingBalance: combinedOpening,
+      direction: undefined,
     })
     await ctx.db.delete(source._id)
     return target._id

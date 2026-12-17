@@ -131,29 +131,29 @@ test('allocations do not move account balances', () => {
   assert.equal(impacts.size, 0)
 })
 
-test('claim repay and lend debit the account', () => {
-  const repay = accountBalanceImpacts({
+test('claim give debits the account', () => {
+  const give = accountBalanceImpacts({
     type: 'claim',
     amount: 20_000,
     accountId: 'cash',
-    claimAction: 'repay',
+    claimAction: 'give',
     currencyByAccountId: currencies,
   })
-  assert.equal(repay.get('cash'), -20_000)
+  assert.equal(give.get('cash'), -20_000)
 })
 
-test('claim borrow and collect credit the account', () => {
-  const borrow = accountBalanceImpacts({
+test('claim receive credits the account', () => {
+  const receive = accountBalanceImpacts({
     type: 'claim',
     amount: 20_000,
     accountId: 'cash',
-    claimAction: 'borrow',
+    claimAction: 'receive',
     currencyByAccountId: currencies,
   })
-  assert.equal(borrow.get('cash'), 20_000)
+  assert.equal(receive.get('cash'), 20_000)
 })
 
-test('claim adjust and claim-only tabs do not move accounts', () => {
+test('claim adjust and balance-only tabs do not move accounts', () => {
   const adjust = accountBalanceImpacts({
     type: 'claim',
     amount: 20_000,
@@ -163,7 +163,7 @@ test('claim adjust and claim-only tabs do not move accounts', () => {
   const tab = accountBalanceImpacts({
     type: 'claim',
     amount: 20_000,
-    claimAction: 'borrow',
+    claimAction: 'receive',
     currencyByAccountId: currencies,
   })
   assert.equal(adjust.size, 0)

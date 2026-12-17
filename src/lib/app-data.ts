@@ -1,5 +1,13 @@
 import { formatK } from '../../shared/money-format'
 
+import type {
+  AdjustPolarity,
+  ClaimAction,
+  DebtBalanceSide,
+  StoredAdjustPolarity,
+  StoredClaimAction,
+} from '../../shared/claim'
+
 export interface Account {
   id: string
   name: string
@@ -69,9 +77,13 @@ export function resolveQuickAddDefaults(
 
 export type TxnType = 'expense' | 'income' | 'transfer' | 'allocation' | 'claim'
 export type AllocationDirection = 'toSavings' | 'toSpending'
-export type DebtDirection = 'you_owe' | 'owed_to_you'
-export type ClaimAction = 'borrow' | 'lend' | 'repay' | 'collect' | 'adjust'
-export type AdjustPolarity = 'increase' | 'decrease'
+export type {
+  AdjustPolarity,
+  ClaimAction,
+  DebtBalanceSide,
+  StoredAdjustPolarity,
+  StoredClaimAction,
+}
 
 export interface Txn {
   id: string
@@ -83,8 +95,8 @@ export interface Txn {
   accountId?: string
   toAccountId?: string
   debtId?: string
-  claimAction?: ClaimAction
-  adjustPolarity?: AdjustPolarity
+  claimAction?: StoredClaimAction
+  adjustPolarity?: StoredAdjustPolarity
   direction?: AllocationDirection
   walletId: string
   sourceId?: string
@@ -133,9 +145,10 @@ export interface ReconcileBalance {
 export interface Debt {
   id: string
   name: string
-  direction: DebtDirection
+  /** Signed MWK opening balance: > 0 owed to you, < 0 you owe, 0 settled. */
   openingBalance: number
-  remaining: number
+  /** Signed MWK current balance: > 0 owed to you, < 0 you owe, 0 settled. */
+  balance: number
   archived: boolean
 }
 
@@ -159,6 +172,8 @@ export interface QuickAddInitial {
   reconcile?: true
   fromSavings?: boolean
   debtId?: string
+  newDebtName?: string
+  restoreArchivedDebt?: boolean
   claimAction?: ClaimAction
   adjustPolarity?: AdjustPolarity
 }
@@ -179,6 +194,8 @@ export interface QuickAddPayload {
   reconcile?: true
   fromSavings?: boolean
   debtId?: string
+  newDebtName?: string
+  restoreArchivedDebt?: boolean
   claimAction?: ClaimAction
   adjustPolarity?: AdjustPolarity
 }

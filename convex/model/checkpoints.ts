@@ -3,7 +3,12 @@ import {
   isBeforeCheckpoint,
   mergeCheckpointDebtEntries,
 } from '../../shared/checkpoints'
-import { computeClaimRemaining } from '../../shared/claim'
+import {
+  computeDebtBalance,
+  normalizeAdjustPolarity,
+  normalizeClaimAction,
+  normalizeDebtOpeningBalance,
+} from '../../shared/claim'
 import { foldSavingsBalance } from '../../shared/savings'
 import { getSettings, toClaimMovement, toSavingsMovement } from './core'
 
@@ -114,16 +119,22 @@ async function writeCheckpointForCycle(
   }
 
   const debtRemaining = debts.map((debt) => {
-    const openingBalance = checkpointDebtOpeningBalance(
+    const rawOpening = checkpointDebtOpeningBalance(
       previous?.debtRemaining ?? [],
       debt._id,
       debt.openingBalance,
     )
+    const openingBalance = normalizeDebtOpeningBalance(
+      rawOpening,
+      debt.direction,
+    )
     return {
       debtId: debt._id,
-      remaining: computeClaimRemaining(
+      remaining: computeDebtBalance(
         openingBalance,
-        (claimsByDebt.get(debt._id) ?? []).map(toClaimMovement),
+        (claimsByDebt.get(debt._id) ?? []).map((claim) =>
+          toClaimMovement(claim, debt.direction),
+        ),
       ),
     }
   })
@@ -266,7 +277,27 @@ export async function mergeDebtClaims(
   ])
   for (const claim of claims) {
     // Claims carry their debt's name as payee, as addTransaction writes it.
-    await ctx.db.patch(claim._id, { debtId: target._id, payee: target.name })
+    const nextAction = claim.claimAction
+      ? normalizeClaimAction(claim.claimAction)
+      : undefined
+    const nextPolarity =
+      nextAction === 'adjust'
+        ? normalizeAdjustPolarity(claim.adjustPolarity, source.direction)
+        : undefined
+    await ctx.db.patch(claim._id, {
+      debtId: target._id,
+      payee: target.name,
+      ...(nextAction !== undefined ? { claimAction: nextAction } : {}),
+      adjustPolarity: nextPolarity,
+    })
+  }
+  if (source.direction !== undefined || target.direction !== undefined) {
+    // Pre-migration checkpoints may store unsigned magnitudes; drop them so
+    // reads fold cleanly from signed opening balances.
+    for (const checkpoint of checkpoints) {
+      await ctx.db.delete(checkpoint._id)
+    }
+    return
   }
   for (const checkpoint of checkpoints) {
     await ctx.db.patch(checkpoint._id, {

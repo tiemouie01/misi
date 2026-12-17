@@ -4,8 +4,10 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronRight,
+  CircleCheck,
 } from 'lucide-react'
 
+import { debtBalanceSide } from '../../../../shared/claim'
 import { Bead, PebbleRow } from '#/components/debts/glass-list'
 import { Button } from '#/components/ui/button'
 import { useMoneyFormat } from '#/lib/use-transaction-currency'
@@ -13,7 +15,7 @@ import { cn } from '#/lib/utils'
 
 import type { Debt } from '#/lib/app-data'
 
-/** One debt: direction icon, name, what's left, and restore when archived. */
+/** One debt: net balance state, name, amount, and restore when archived. */
 export function DebtRow({
   debt,
   onRestore,
@@ -22,8 +24,13 @@ export function DebtRow({
   onRestore: (debt: Debt) => void
 }) {
   const money = useMoneyFormat()
-  const youOwe = debt.direction === 'you_owe'
-  const Icon = youOwe ? ArrowUpRight : ArrowDownLeft
+  const side = debtBalanceSide(debt.balance)
+  const Icon =
+    side === 'you_owe'
+      ? ArrowUpRight
+      : side === 'owed_to_you'
+        ? ArrowDownLeft
+        : CircleCheck
 
   return (
     <PebbleRow>
@@ -36,9 +43,11 @@ export function DebtRow({
           color={
             debt.archived
               ? 'var(--sea-ink-soft)'
-              : youOwe
+              : side === 'you_owe'
                 ? 'var(--coral)'
-                : 'var(--palm)'
+                : side === 'owed_to_you'
+                  ? 'var(--palm)'
+                  : 'var(--lagoon)'
           }
         >
           <Icon className="size-[1.125rem]" />
@@ -48,20 +57,24 @@ export function DebtRow({
             {debt.name}
           </span>
           <span className="block text-[0.8rem] text-sea-ink-soft">
-            {youOwe ? 'You owe' : 'Owed to you'}
+            {side === 'you_owe'
+              ? 'You owe'
+              : side === 'owed_to_you'
+                ? 'Owed to you'
+                : 'Settled'}
           </span>
         </span>
         <span
           className={cn(
             'max-w-[48%] text-right text-base font-bold tabular-nums [overflow-wrap:anywhere] sm:text-lg',
-            debt.archived
+            debt.archived || side === 'settled'
               ? 'text-sea-ink-soft'
-              : youOwe
+              : side === 'you_owe'
                 ? 'text-[color-mix(in_oklab,var(--coral-deep),var(--sea-ink)_28%)]'
                 : 'text-palm',
           )}
         >
-          {money(debt.remaining)}
+          {money(Math.abs(debt.balance))}
         </span>
         {!debt.archived && (
           <ChevronRight className="size-4 shrink-0 text-sea-ink-soft transition-transform group-hover:translate-x-0.5" />

@@ -11,7 +11,6 @@ import {
   Archive,
   ArchiveRestore,
   ArrowDownLeft,
-  ArrowDownRight,
   ArrowUpRight,
   ChevronLeft,
   CircleCheck,
@@ -19,13 +18,21 @@ import {
   Pencil,
   Plus,
   ReceiptText,
+  Scale,
   Trash2,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
-import { claimActionLabel, claimRemainingDelta } from '../../../shared/claim'
+import {
+  claimActionLabel,
+  claimAdjustDetail,
+  debtBalanceSide,
+  defaultClaimAction,
+  formatDebtBalancePhrase,
+  roundDebtMoney,
+} from '../../../shared/claim'
 import { AppProviders } from '#/components/app/app-providers'
 import { QuickAddSheet } from '#/components/app/quick-add'
 import { TransactionDeleteDialog } from '#/components/app/transactions-card'
@@ -52,7 +59,6 @@ import {
 } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
-import { Progress } from '#/components/ui/progress'
 import {
   Select,
   SelectContent,
@@ -60,6 +66,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import {
   canDeleteTransaction,
   canMutateTransaction,
@@ -77,9 +84,16 @@ import { errorMessage } from '#/lib/error-message'
 import { useQuickAddSheet } from '#/lib/use-quick-add-sheet'
 
 import type { Id } from '../../../convex/_generated/dataModel'
-import type { Account, Txn } from '#/lib/app-data'
+import type { Account, ClaimAction, Txn } from '#/lib/app-data'
 import type { Category } from '#/lib/categories'
 import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
+
+type OpeningSide = 'you_owe' | 'owed_to_you'
+
+interface DebtMovementTxn extends Txn {
+  claimAction: ClaimAction
+  balanceAfter: number
+}
 
 const bootstrapQuery = convexQuery(api.misi.bootstrap, {})
 
@@ -174,7 +188,10 @@ function DebtDetailPage() {
   const [editorOpen, setEditorOpen] = useState(false)
   const [name, setName] = useState(detail.name)
   const [opening, setOpening] = useState(
-    formatAmountInput(String(detail.openingBalance)),
+    formatAmountInput(String(Math.abs(detail.openingBalance))),
+  )
+  const [openingSide, setOpeningSide] = useState<OpeningSide>(
+    detail.openingBalance > 0 ? 'owed_to_you' : 'you_owe',
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -207,15 +224,10 @@ function DebtDetailPage() {
   const debts = (data?.debts ?? []).map(mapDebt)
   const mergeTargets = debt.archived
     ? []
-    : debts.filter(
-        (item) =>
-          item.id !== debt.id &&
-          !item.archived &&
-          item.direction === debt.direction,
-      )
+    : debts.filter((item) => item.id !== debt.id && !item.archived)
   const mergeTarget = mergeTargets.find((item) => item.id === mergeTargetId)
   const recents = data?.oneTapRecents ?? []
-  const transactions = useMemo<Txn[]>(
+  const transactions = useMemo<DebtMovementTxn[]>(
     () =>
       detail.movements.map((transaction) => ({
         id: transaction._id,
@@ -230,6 +242,7 @@ function DebtDetailPage() {
         note: transaction.note,
         occurredAt: transaction.occurredAt,
         day: transactionDayLabel(transaction.occurredAt),
+        balanceAfter: transaction.balanceAfter,
       })),
     [detail.movements],
   )
@@ -268,15 +281,23 @@ function DebtDetailPage() {
     ])
   }
 
+  const parsedOpening = parseAmount(opening)
+
   async function saveEdits() {
     if (saving) return
     setError(null)
     setSaving(true)
     try {
+      const signedOpening =
+        parsedOpening === 0
+          ? 0
+          : openingSide === 'you_owe'
+            ? -parsedOpening
+            : parsedOpening
       await updateDebt({
         debtId: debt.id as Id<'debts'>,
         name,
-        openingBalance: parseAmount(opening),
+        ...(debt.archived ? {} : { openingBalance: signedOpening }),
       })
       await invalidate()
       setEditorOpen(false)
@@ -356,12 +377,35 @@ function DebtDetailPage() {
     return null
   }
 
-  const youOwe = debt.direction === 'you_owe'
-  // How far the balance has come down from where it started.
-  const paidSoFar = Math.min(
-    debt.openingBalance,
-    Math.max(0, debt.openingBalance - debt.remaining),
-  )
+  const side = debtBalanceSide(debt.balance)
+  const HeroIcon =
+    side === 'you_owe'
+      ? ArrowUpRight
+      : side === 'owed_to_you'
+        ? ArrowDownLeft
+        : CircleCheck
+  const heroColor =
+    side === 'you_owe'
+      ? 'var(--coral)'
+      : side === 'owed_to_you'
+        ? 'var(--palm)'
+        : 'var(--lagoon)'
+  const heroHeading =
+    side === 'you_owe'
+      ? 'You owe'
+      : side === 'owed_to_you'
+        ? 'Owed to you'
+        : 'Settled'
+
+  const summaryParts = [
+    detail.totalGiven > 0 ? `You gave ${money(detail.totalGiven)}` : null,
+    detail.totalReceived > 0
+      ? `They gave ${money(detail.totalReceived)}`
+      : null,
+    debt.openingBalance !== 0
+      ? `Started at ${formatDebtBalancePhrase(debt.openingBalance, money)}`
+      : null,
+  ].filter((part): part is string => part !== null)
 
   return (
     <AppProviders>
@@ -388,40 +432,19 @@ function DebtDetailPage() {
         <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_1fr] xl:items-start">
           <Card variant="panel" glass className="min-w-0 gap-4 p-5 sm:p-7">
             <div className="flex items-center gap-2">
-              <Bead
-                className="size-8"
-                color={youOwe ? 'var(--coral)' : 'var(--palm)'}
-              >
-                {youOwe ? (
-                  <ArrowUpRight className="size-4" />
-                ) : (
-                  <ArrowDownLeft className="size-4" />
-                )}
+              <Bead className="size-8" color={heroColor}>
+                <HeroIcon className="size-4" />
               </Bead>
-              <h2 className="font-semibold">
-                {youOwe ? 'You still owe' : 'Still owed to you'}
-              </h2>
+              <h2 className="font-semibold">{heroHeading}</h2>
             </div>
             <p className="text-4xl leading-tight font-extrabold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl">
-              {money(debt.remaining)}
+              {money(Math.abs(debt.balance))}
             </p>
-            {debt.openingBalance > 0 && (
-              <Progress
-                variant="water"
-                value={paidSoFar}
-                max={debt.openingBalance}
-                aria-label={
-                  youOwe ? 'Share paid back so far' : 'Share paid to you so far'
-                }
-                className="bg-white/16 dark:bg-lagoon-deep/12"
-              />
-            )}
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <p className="text-sm text-sea-ink-soft tabular-nums">
-                {debt.openingBalance > 0
-                  ? `${money(paidSoFar)} ${youOwe ? 'paid back' : 'paid to you'} · `
-                  : ''}
-                Started at {money(debt.openingBalance)}
+                {summaryParts.length > 0
+                  ? summaryParts.join(' · ')
+                  : 'No movements recorded yet'}
               </p>
               {debt.archived ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-(--chip-line) bg-(--chip-bg) px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--inset-glint)]">
@@ -429,33 +452,54 @@ function DebtDetailPage() {
                   Archived
                 </span>
               ) : (
-                debt.remaining === 0 && (
+                debt.balance === 0 && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-lagoon/40 bg-lagoon/22 px-2.5 py-1 text-[0.8rem] font-bold text-sea-ink shadow-[inset_0_1px_0_var(--inset-glint)]">
                     <CircleCheck
                       className="size-3.5 text-lagoon"
                       strokeWidth={2.4}
                     />
-                    Paid off
+                    Settled
                   </span>
                 )
               )}
             </div>
             {!debt.archived && (
-              <Button
-                type="button"
-                size="lg"
-                className="mt-2 w-full sm:w-fit"
-                onClick={() =>
-                  openSheet({
-                    mode: 'claim',
-                    debtId: debt.id,
-                    claimAction: youOwe ? 'repay' : 'collect',
-                  })
-                }
-              >
-                <Plus className="size-5" strokeWidth={2.6} />
-                Add a payment
-              </Button>
+              <div className="mt-2 flex flex-wrap gap-2.5">
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full sm:w-fit"
+                  onClick={() =>
+                    openSheet({
+                      mode: 'claim',
+                      debtId: debt.id,
+                      claimAction: defaultClaimAction(debt.balance),
+                    })
+                  }
+                >
+                  <Plus className="size-5" strokeWidth={2.6} />
+                  Add movement
+                </Button>
+                {debt.balance !== 0 && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="secondary"
+                    className="w-full sm:w-fit"
+                    onClick={() =>
+                      openSheet({
+                        mode: 'claim',
+                        debtId: debt.id,
+                        amount: Math.abs(debt.balance),
+                        claimAction: defaultClaimAction(debt.balance),
+                      })
+                    }
+                  >
+                    <CircleCheck className="size-4" />
+                    Settle {money(Math.abs(debt.balance))}
+                  </Button>
+                )}
+              </div>
             )}
           </Card>
 
@@ -468,8 +512,9 @@ function DebtDetailPage() {
                 </Bead>
                 <p className="font-bold text-sea-ink">Nothing recorded yet</p>
                 <p className="max-w-xs text-sm text-sea-ink-soft">
-                  It started at {money(debt.openingBalance)}. Payments you add
-                  will show here.
+                  {debt.openingBalance !== 0
+                    ? `Started at ${formatDebtBalancePhrase(debt.openingBalance, money)}. Movements you log will show here.`
+                    : 'Movements you log with this person will show here.'}
                 </p>
               </div>
             ) : (
@@ -478,23 +523,42 @@ function DebtDetailPage() {
                   const account = transaction.accountId
                     ? accounts.find((item) => item.id === transaction.accountId)
                     : undefined
-                  const title = transaction.claimAction
-                    ? claimActionLabel(
-                        transaction.claimAction,
-                        transaction.adjustPolarity,
-                      )
-                    : transaction.payee
-                  const delta = transaction.claimAction
-                    ? claimRemainingDelta({
-                        action: transaction.claimAction,
-                        amount: transaction.amount,
-                        adjustPolarity: transaction.adjustPolarity,
-                      })
-                    : 0
-                  const Icon = delta < 0 ? ArrowDownRight : ArrowUpRight
+                  const action = transaction.claimAction
+                  const title =
+                    action === 'adjust'
+                      ? (claimAdjustDetail(transaction.adjustPolarity) ??
+                        'Adjust')
+                      : claimActionLabel(action)
+                  const Icon =
+                    action === 'give'
+                      ? ArrowUpRight
+                      : action === 'receive'
+                        ? ArrowDownLeft
+                        : Scale
+                  const beadColor =
+                    action === 'give'
+                      ? account
+                        ? 'var(--coral)'
+                        : 'var(--lagoon)'
+                      : action === 'receive'
+                        ? account
+                          ? 'var(--palm)'
+                          : 'var(--lagoon)'
+                        : 'var(--tide)'
+                  const meta = [
+                    transaction.day,
+                    account ? account.name : 'Balance only',
+                    transaction.note?.trim() || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                  const runningLabel = formatDebtBalancePhrase(
+                    transaction.balanceAfter,
+                    money,
+                  )
                   const content = (
                     <>
-                      <Bead color={delta < 0 ? 'var(--palm)' : 'var(--coral)'}>
+                      <Bead color={beadColor}>
                         <Icon className="size-[1.125rem]" />
                       </Bead>
                       <span className="min-w-0 flex-1">
@@ -502,17 +566,21 @@ function DebtDetailPage() {
                           {title}
                         </span>
                         <span className="block truncate text-[0.8rem] text-sea-ink-soft">
-                          {transaction.day}
-                          {account ? ` · ${account.name}` : ' · no account'}
+                          {meta}
                         </span>
                       </span>
-                      <span className="max-w-[48%] text-right text-[0.95rem] font-bold whitespace-normal [overflow-wrap:anywhere] text-sea-ink tabular-nums">
-                        {transactionMoney.format(
-                          transactionMoney.convert(
-                            transaction.amount,
-                            transaction.fxRate,
-                          ),
-                        )}
+                      <span className="max-w-[48%] text-right whitespace-normal [overflow-wrap:anywhere] tabular-nums">
+                        <span className="block text-[0.95rem] font-bold text-sea-ink">
+                          {transactionMoney.format(
+                            transactionMoney.convert(
+                              transaction.amount,
+                              transaction.fxRate,
+                            ),
+                          )}
+                        </span>
+                        <span className="block text-[0.75rem] text-sea-ink-soft">
+                          → {runningLabel}
+                        </span>
                       </span>
                     </>
                   )
@@ -532,7 +600,12 @@ function DebtDetailPage() {
                               accountId: transaction.accountId,
                               debtId: transaction.debtId,
                               claimAction: transaction.claimAction,
-                              adjustPolarity: transaction.adjustPolarity,
+                              adjustPolarity:
+                                transaction.adjustPolarity ===
+                                  'toward_owed_to_you' ||
+                                transaction.adjustPolarity === 'toward_you_owe'
+                                  ? transaction.adjustPolarity
+                                  : undefined,
                               note: transaction.note,
                               occurredAt: transaction.occurredAt,
                               fromSavings: transaction.walletId === 'savings',
@@ -577,10 +650,19 @@ function DebtDetailPage() {
               <ManageAction
                 icon={Pencil}
                 label="Edit"
-                hint="Change the name or starting amount"
+                hint={
+                  debt.archived
+                    ? 'Change the name'
+                    : 'Change the name or starting balance'
+                }
                 onClick={() => {
                   setName(debt.name)
-                  setOpening(formatAmountInput(String(debt.openingBalance)))
+                  setOpening(
+                    formatAmountInput(String(Math.abs(debt.openingBalance))),
+                  )
+                  setOpeningSide(
+                    debt.openingBalance > 0 ? 'owed_to_you' : 'you_owe',
+                  )
                   setError(null)
                   setEditorOpen(true)
                 }}
@@ -589,7 +671,7 @@ function DebtDetailPage() {
                 <ManageAction
                   icon={Merge}
                   label="Merge into another debt"
-                  hint="Move everything here into another debt"
+                  hint="Combine history and net balances into one person"
                   onClick={() => {
                     setMergeTargetId(
                       mergeTargets.length === 1 ? mergeTargets[0].id : '',
@@ -611,14 +693,14 @@ function DebtDetailPage() {
                   icon={Archive}
                   label="Archive"
                   hint={
-                    debt.remaining !== 0
-                      ? 'Bring what is left to zero first'
+                    debt.balance !== 0
+                      ? 'Bring the balance to zero first'
                       : 'Hide it from your list. Its history stays.'
                   }
-                  disabled={debt.remaining !== 0}
+                  disabled={debt.balance !== 0}
                   title={
-                    debt.remaining !== 0
-                      ? 'Settle or adjust the remaining balance to zero before archiving'
+                    debt.balance !== 0
+                      ? 'Settle or adjust the balance to zero before archiving'
                       : undefined
                   }
                   onClick={() => void archive()}
@@ -634,8 +716,9 @@ function DebtDetailPage() {
           <DialogHeader>
             <DialogTitle className="break-words">Edit {debt.name}</DialogTitle>
             <DialogDescription>
-              Changing the opening balance updates what’s left. You can’t change
-              who owes whom.
+              {debt.archived
+                ? 'Unarchive this debt to change its opening balance.'
+                : 'Changing the starting balance updates the current balance.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -648,18 +731,55 @@ function DebtDetailPage() {
                 onChange={(event) => setName(event.target.value)}
               />
             </div>
-            <div>
-              <Label htmlFor="edit-debt-opening">Opening balance</Label>
-              <Input
-                id="edit-debt-opening"
-                className="mt-2 h-14 text-xl font-bold tabular-nums md:text-xl"
-                inputMode="decimal"
-                value={opening}
-                onChange={(event) =>
-                  setOpening(formatAmountInput(event.target.value))
-                }
-              />
-            </div>
+            {!debt.archived && (
+              <>
+                <div>
+                  <Label htmlFor="edit-debt-opening">Starting balance</Label>
+                  <Input
+                    id="edit-debt-opening"
+                    className="mt-2 h-14 text-xl font-bold tabular-nums md:text-xl"
+                    inputMode="decimal"
+                    value={opening}
+                    onChange={(event) =>
+                      setOpening(formatAmountInput(event.target.value))
+                    }
+                  />
+                </div>
+                {parsedOpening > 0 && (
+                  <fieldset>
+                    <legend className="field-label mb-2">
+                      Who owed this starting balance?
+                    </legend>
+                    <ToggleGroup
+                      type="single"
+                      className="w-full"
+                      value={openingSide}
+                      aria-label="Who owed this starting balance?"
+                      onValueChange={(value) => {
+                        if (value === 'you_owe' || value === 'owed_to_you') {
+                          setOpeningSide(value)
+                        }
+                      }}
+                    >
+                      <ToggleGroupItem
+                        value="you_owe"
+                        className="h-11 flex-1 px-2"
+                      >
+                        <ArrowUpRight />
+                        You owed
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="owed_to_you"
+                        className="h-11 flex-1 px-2"
+                      >
+                        <ArrowDownLeft />
+                        Owed to you
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  </fieldset>
+                )}
+              </>
+            )}
             {error && (
               <p
                 role="alert"
@@ -701,8 +821,8 @@ function DebtDetailPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {mergeTarget
-                ? `${debt.name}'s movements and ${money(debt.openingBalance)} opening balance will move to ${mergeTarget.name}, bringing its remaining to ${money(mergeTarget.remaining + debt.remaining)}. ${debt.name} is then deleted.`
-                : `Pick another ${debt.direction === 'you_owe' ? 'you owe' : 'owed to you'} debt. ${debt.name}'s movements and balance will move there, and ${debt.name} is then deleted.`}
+                ? `${debt.name}’s movements will move into ${mergeTarget.name}, netting their balances to ${formatDebtBalancePhrase(roundDebtMoney(mergeTarget.balance + debt.balance), money)}. ${debt.name} is then deleted.`
+                : `Pick another debt. ${debt.name}’s movements and balance will combine there, and ${debt.name} is then deleted.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div>
@@ -720,7 +840,7 @@ function DebtDetailPage() {
               <SelectContent>
                 {mergeTargets.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {item.name} · {money(item.remaining)}
+                    {item.name} · {formatDebtBalancePhrase(item.balance, money)}
                   </SelectItem>
                 ))}
               </SelectContent>

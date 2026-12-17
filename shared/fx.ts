@@ -1,6 +1,6 @@
 import { claimCashKind } from './claim.ts'
 
-import type { ClaimAction } from './claim.ts'
+import type { StoredClaimAction } from './claim.ts'
 
 export type MoneyCurrency = 'MWK' | 'USD'
 export type BalanceTxnType =
@@ -60,7 +60,7 @@ export function accountBalanceImpacts({
   amount: number
   accountId?: string
   toAccountId?: string
-  claimAction?: ClaimAction
+  claimAction?: StoredClaimAction
   currencyByAccountId: ReadonlyMap<string, MoneyCurrency>
   usdRate?: number
 }) {
