@@ -1,13 +1,7 @@
-import { spendableExpectedIncome } from './income.ts'
 import { wholePercents } from './spending-split.ts'
 
 export type AllocationSegmentKey =
-  | 'needs'
-  | 'wants'
-  | 'otherSpending'
-  | 'savings'
-  | 'investments'
-  | 'unallocated'
+  'needs' | 'wants' | 'otherSpending' | 'savings' | 'unallocated'
 
 export interface AllocationSegment {
   key: AllocationSegmentKey
@@ -18,10 +12,8 @@ export interface AllocationSegment {
 
 export interface BudgetAllocationSummary {
   expectedIncome: number
-  spendableIncome: number
-  investmentIncome: number
   unassignedSpending: number
-  /** Spendable expected income minus planned savings and spending limit. */
+  /** Expected income minus planned savings and spending limit. */
   unallocated: number
   segments: AllocationSegment[]
 }
@@ -32,30 +24,20 @@ function nonNegative(value: number | undefined) {
 
 /**
  * Splits a cycle's expected income across planned needs, wants, any unassigned
- * part of the spending limit, planned savings, non-spendable investment
- * returns, and what is still free (or over-planned).
+ * part of the spending limit, planned savings, and what is still free (or
+ * over-planned).
  *
- * Uses `spendingLimit` (not only `needs + wants`) and excludes non-spendable
- * investment returns from `unallocated` so the hero summary and the income
- * breakdown always agree.
+ * Uses `spendingLimit` (not only `needs + wants`) so the hero summary and the
+ * income breakdown always agree.
  */
 export function computeBudgetAllocation(input: {
   expectedIncome: number
-  investmentIncome?: number
   spendingLimit: number
   needsPlanned: number
   wantsPlanned: number
   plannedSavings: number
 }): BudgetAllocationSummary {
   const expectedIncome = nonNegative(input.expectedIncome)
-  const investmentIncome = Math.min(
-    expectedIncome,
-    nonNegative(input.investmentIncome),
-  )
-  const spendableIncome = spendableExpectedIncome(
-    expectedIncome,
-    investmentIncome,
-  )
   const needs = nonNegative(input.needsPlanned)
   const wants = nonNegative(input.wantsPlanned)
   const savings = nonNegative(input.plannedSavings)
@@ -64,7 +46,7 @@ export function computeBudgetAllocation(input: {
     needs + wants,
   )
   const unassignedSpending = Math.max(0, spendingLimit - needs - wants)
-  const unallocated = spendableIncome - savings - spendingLimit
+  const unallocated = expectedIncome - savings - spendingLimit
 
   const rawSegments: Array<{ key: AllocationSegmentKey; amount: number }> = [
     { key: 'needs', amount: needs },
@@ -73,9 +55,6 @@ export function computeBudgetAllocation(input: {
       ? [{ key: 'otherSpending' as const, amount: unassignedSpending }]
       : []),
     { key: 'savings', amount: savings },
-    ...(investmentIncome > 0
-      ? [{ key: 'investments' as const, amount: investmentIncome }]
-      : []),
     { key: 'unallocated', amount: Math.abs(unallocated) },
   ]
 
@@ -95,8 +74,6 @@ export function computeBudgetAllocation(input: {
 
   return {
     expectedIncome,
-    spendableIncome,
-    investmentIncome,
     unassignedSpending,
     unallocated,
     segments: rawSegments.map((segment, index) => ({

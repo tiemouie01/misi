@@ -33,39 +33,15 @@ test('allocation uses spending limit for unallocated and totals 100%', () => {
   )
 })
 
-test('allocation excludes investment returns from free unallocated income', () => {
+test('allocation reports negative unallocated when plans exceed expected income', () => {
   const result = computeBudgetAllocation({
-    expectedIncome: 1_450_000,
-    investmentIncome: 150_000,
-    spendingLimit: 600_000,
-    needsPlanned: 300_000,
-    wantsPlanned: 150_000,
-    plannedSavings: 300_000,
-  })
-
-  assert.equal(result.spendableIncome, 1_300_000)
-  assert.equal(result.unallocated, 400_000)
-  const investments = result.segments.find(
-    (segment) => segment.key === 'investments',
-  )
-  assert.equal(investments?.amount, 150_000)
-  assert.equal(
-    result.segments.reduce((sum, segment) => sum + segment.percent, 0),
-    100,
-  )
-})
-
-test('allocation reports negative unallocated when plans exceed spendable income', () => {
-  const result = computeBudgetAllocation({
-    expectedIncome: 800_000,
-    investmentIncome: 100_000,
+    expectedIncome: 700_000,
     spendingLimit: 600_000,
     needsPlanned: 400_000,
     wantsPlanned: 200_000,
     plannedSavings: 200_000,
   })
 
-  assert.equal(result.spendableIncome, 700_000)
   assert.equal(result.unallocated, -100_000)
   assert.equal(
     result.segments.find((segment) => segment.key === 'unallocated')?.amount,

@@ -173,9 +173,9 @@ export async function removeOneOffIncome(
 }
 
 /**
- * Records a reconcile gap on an investment account as income for the cycle.
- * Unlike a balance adjustment it counts as income; the account stays outside
- * free to spend, so no auto-save is proposed for it.
+ * Records a reconcile gap on an investment account as an investment return.
+ * Unlike a balance adjustment it appears in the activity feed as a return,
+ * while staying outside cycle income, free to spend, and auto-save.
  */
 export async function logInvestmentReturn(
   ctx: MutationCtx,

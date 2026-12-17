@@ -46,7 +46,7 @@ export interface BudgetCycle {
   expectedIncome: number
   actualIncome?: number
   unassignedIncome?: number
-  /** Unplanned income into accounts outside free to spend, e.g. investment returns. */
+  /** Investment returns logged on non-spendable accounts this cycle, tracked separately from income. */
   investmentIncome?: number
   actualSavings?: number
   actualSpending?: number
