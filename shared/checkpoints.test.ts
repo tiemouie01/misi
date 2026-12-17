@@ -49,3 +49,17 @@ test('merging folds the source remaining into the target entry', () => {
     assert.equal(checkpointDebtOpeningBalance(merged, 'other', 0), 7)
   }
 })
+
+test('merging opposite-signed debts nets their checkpoint balances', () => {
+  const source = { debtId: 'you_owe_ama', openingBalance: -10_000 }
+  const target = { debtId: 'ama_owes_you', openingBalance: 25_000 }
+  const entries = [
+    { debtId: 'you_owe_ama', remaining: -7_000 },
+    { debtId: 'ama_owes_you', remaining: 22_000 },
+  ]
+  const merged = mergeCheckpointDebtEntries(entries, source, target)
+  assert.equal(
+    checkpointDebtOpeningBalance(merged, 'ama_owes_you', 15_000),
+    15_000,
+  )
+})

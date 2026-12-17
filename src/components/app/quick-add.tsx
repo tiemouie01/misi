@@ -1,8 +1,10 @@
 import {
+  ArchiveRestore,
   CalendarIcon,
   ChevronDown,
   Delete,
   PiggyBank,
+  Plus,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -39,12 +41,15 @@ import {
 import { firstExpenseCategoryKey, resolveCategory } from '#/lib/categories'
 import { cn } from '#/lib/utils'
 import {
+  CLAIM_ACTIONS,
+  adjustPolarityChipLabel,
+  balanceAfterReplacement,
   claimActionLabel,
   claimAllowsFromSavings,
+  claimBalanceDelta,
   claimForbidsAccount,
-  claimRequiresAccount,
   defaultClaimAction,
-  remainingAfterReplacement,
+  describeMovementPreview,
 } from '../../../shared/claim'
 import { oneTapRecentKey } from '../../../shared/one-tap-recents'
 import {
@@ -370,102 +375,172 @@ function RecentChips({
 
 function ClaimFields({
   debts,
+  allDebts,
   mwkAccounts,
   debtId,
+  creatingNew,
+  newDebtName,
+  restoreArchivedDebt,
   claimAction,
   adjustPolarity,
   accountId,
   fromSavings,
-  lockIdentity,
-  nextRemaining,
-  onDebtId,
+  lockDebt,
+  baseBalance,
+  previewSummary,
+  hasAmount,
+  onSelectDebt,
+  onStartCreate,
+  onNewDebtName,
+  onRestoreArchived,
   onClaimAction,
   onAdjustPolarity,
   onAccountId,
   onFromSavings,
 }: {
   debts: Debt[]
+  allDebts: Debt[]
   mwkAccounts: Account[]
   debtId: string
+  creatingNew: boolean
+  newDebtName: string
+  restoreArchivedDebt: boolean
   claimAction: ClaimAction
   adjustPolarity: AdjustPolarity
   accountId: string
   fromSavings: boolean
-  lockIdentity: boolean
-  nextRemaining: number | null
-  onDebtId: (id: string) => void
+  lockDebt: boolean
+  baseBalance: number
+  previewSummary: string | null
+  hasAmount: boolean
+  onSelectDebt: (id: string) => void
+  onStartCreate: () => void
+  onNewDebtName: (value: string) => void
+  onRestoreArchived: (debt: Debt) => void
   onClaimAction: (action: ClaimAction) => void
   onAdjustPolarity: (polarity: AdjustPolarity) => void
   onAccountId: (id: string) => void
   onFromSavings: (value: boolean) => void
 }) {
-  const selected = debts.find((debt) => debt.id === debtId)
-  const actions: ClaimAction[] = selected
-    ? selected.direction === 'you_owe'
-      ? ['repay', 'borrow', 'adjust']
-      : ['collect', 'lend', 'adjust']
-    : ['repay']
-  const needsAccount = claimRequiresAccount(claimAction)
   const hidesAccount = claimForbidsAccount(claimAction)
-  const showFromSavings = claimAllowsFromSavings(claimAction)
+  const showFromSavings = claimAllowsFromSavings(
+    claimAction,
+    Boolean(accountId),
+  )
+  const trimmedNew = newDebtName.trim().toLowerCase()
+  const activeMatch =
+    creatingNew && trimmedNew
+      ? allDebts.find(
+          (debt) => !debt.archived && debt.name.toLowerCase() === trimmedNew,
+        )
+      : undefined
+  const archivedMatch =
+    creatingNew && trimmedNew && !activeMatch
+      ? allDebts.find(
+          (debt) => debt.archived && debt.name.toLowerCase() === trimmedNew,
+        )
+      : undefined
 
   return (
     <>
       <fieldset className="mt-5">
-        <legend className="field-label mb-2">Debt</legend>
-        {debts.length === 0 ? (
-          <p className="text-sm text-sea-ink-soft">
-            Add a debt first from the Debts page.
-          </p>
-        ) : (
-          <div className="flex min-w-0 flex-wrap gap-2">
-            {debts.map((debt) => (
-              <Button
-                key={debt.id}
-                type="button"
-                variant="chip"
-                size="chip"
-                disabled={lockIdentity}
-                aria-pressed={debtId === debt.id}
-                className="max-w-full"
-                onClick={() => onDebtId(debt.id)}
-              >
-                <span className="truncate">{debt.name}</span>
-                {debts.some(
-                  (other) =>
-                    other.id !== debt.id &&
-                    other.name.toLowerCase() === debt.name.toLowerCase(),
-                ) && (
-                  <span className="shrink-0 text-sea-ink-soft">
-                    · {debt.direction === 'you_owe' ? 'You owe' : 'Owed to you'}
-                  </span>
-                )}
-              </Button>
-            ))}
+        <legend className="field-label mb-2">Person or debt</legend>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          {debts.map((debt) => (
+            <Button
+              key={debt.id}
+              type="button"
+              variant="chip"
+              size="chip"
+              disabled={lockDebt}
+              aria-pressed={!creatingNew && debtId === debt.id}
+              className="max-w-full"
+              onClick={() => onSelectDebt(debt.id)}
+            >
+              <span className="truncate">{debt.name}</span>
+              {restoreArchivedDebt && debtId === debt.id && (
+                <span className="shrink-0 text-sea-ink-soft">· restore</span>
+              )}
+            </Button>
+          ))}
+          {!lockDebt && (
+            <Button
+              type="button"
+              variant="chip"
+              size="chip"
+              aria-pressed={creatingNew}
+              onClick={onStartCreate}
+            >
+              <Plus className="size-3.5" />
+              New
+            </Button>
+          )}
+        </div>
+        {creatingNew && !lockDebt && (
+          <div className="mt-2.5 space-y-2">
+            <Label htmlFor="quick-add-new-debt" className="sr-only">
+              New person or debt name
+            </Label>
+            <Input
+              id="quick-add-new-debt"
+              className="px-4 py-2.5 font-semibold placeholder:font-normal"
+              placeholder="Name — e.g. Chisomo or Car loan"
+              value={newDebtName}
+              onChange={(event) => onNewDebtName(event.target.value)}
+            />
+            {activeMatch && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-coral/8 px-3 py-2 text-xs font-semibold text-coral-deep">
+                <span>{activeMatch.name} already exists.</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs font-bold text-sea-ink"
+                  onClick={() => onSelectDebt(activeMatch.id)}
+                >
+                  Use {activeMatch.name}
+                </Button>
+              </div>
+            )}
+            {archivedMatch && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-lagoon/12 px-3 py-2 text-xs font-semibold text-sea-ink">
+                <span>
+                  {archivedMatch.name} is archived. Restore to keep its history?
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 px-2 text-xs font-bold text-lagoon-deep"
+                  onClick={() => onRestoreArchived(archivedMatch)}
+                >
+                  <ArchiveRestore className="size-3.5" />
+                  Restore {archivedMatch.name}
+                </Button>
+              </div>
+            )}
           </div>
         )}
-        {selected && (
-          <p className="mt-1.5 text-xs text-sea-ink-soft">
-            Remaining {formatK(selected.remaining)}
-            {nextRemaining !== null && nextRemaining !== selected.remaining
-              ? ` → ${formatK(nextRemaining)}`
-              : ''}
-            {nextRemaining !== null && nextRemaining < 0
-              ? ' · cannot go below zero'
-              : ''}
+        {previewSummary && (
+          <p
+            className={cn(
+              'mt-2 text-xs',
+              hasAmount ? 'font-semibold text-sea-ink' : 'text-sea-ink-soft',
+            )}
+          >
+            {previewSummary}
           </p>
         )}
       </fieldset>
       <fieldset className="mt-4">
-        <legend className="field-label mb-2">Action</legend>
+        <legend className="field-label mb-2">Direction</legend>
         <div className="flex min-w-0 flex-wrap gap-2">
-          {actions.map((action) => (
+          {CLAIM_ACTIONS.map((action) => (
             <Button
               key={action}
               type="button"
               variant="chip"
               size="chip"
-              disabled={lockIdentity}
               aria-pressed={claimAction === action}
               onClick={() => onClaimAction(action)}
             >
@@ -476,42 +551,38 @@ function ClaimFields({
       </fieldset>
       {claimAction === 'adjust' && (
         <fieldset className="mt-4">
-          <legend className="field-label mb-2">Adjust</legend>
-          <div className="flex gap-2">
-            {(['increase', 'decrease'] as const).map((polarity) => (
-              <Button
-                key={polarity}
-                type="button"
-                variant="chip"
-                size="chip"
-                aria-pressed={adjustPolarity === polarity}
-                onClick={() => onAdjustPolarity(polarity)}
-              >
-                {polarity === 'increase'
-                  ? 'Increase remaining'
-                  : 'Decrease remaining'}
-              </Button>
-            ))}
+          <legend className="field-label mb-2">Shift balance</legend>
+          <div className="flex flex-wrap gap-2">
+            {(['toward_owed_to_you', 'toward_you_owe'] as const).map(
+              (polarity) => (
+                <Button
+                  key={polarity}
+                  type="button"
+                  variant="chip"
+                  size="chip"
+                  aria-pressed={adjustPolarity === polarity}
+                  onClick={() => onAdjustPolarity(polarity)}
+                >
+                  {adjustPolarityChipLabel(polarity, baseBalance)}
+                </Button>
+              ),
+            )}
           </div>
         </fieldset>
       )}
       {!hidesAccount && (
         <fieldset className="mt-5">
-          <legend className="field-label mb-2">
-            {needsAccount ? 'Account' : 'Account (optional)'}
-          </legend>
+          <legend className="field-label mb-2">Account (optional)</legend>
           <div className="flex min-w-0 flex-wrap gap-2">
-            {!needsAccount && (
-              <Button
-                type="button"
-                variant="chip"
-                size="chip"
-                aria-pressed={!accountId}
-                onClick={() => onAccountId('')}
-              >
-                No account
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="chip"
+              size="chip"
+              aria-pressed={!accountId}
+              onClick={() => onAccountId('')}
+            >
+              Balance only
+            </Button>
             {mwkAccounts.map((account) => (
               <Button
                 key={account.id}
@@ -526,6 +597,11 @@ function ClaimFields({
               </Button>
             ))}
           </div>
+          {!accountId && (
+            <p className="mt-1.5 text-xs text-sea-ink-soft">
+              Updates the balance without changing any account.
+            </p>
+          )}
         </fieldset>
       )}
       {showFromSavings && (
@@ -659,16 +735,28 @@ export function QuickAddSheet({
     initial.excludeFromBudget ?? false,
   )
   const [fromSavings, setFromSavings] = useState(initial.fromSavings ?? false)
+  const activeDebts = debts.filter((debt) => !debt.archived)
   const [debtId, setDebtId] = useState(initial.debtId ?? '')
+  const [creatingNewDebt, setCreatingNewDebt] = useState(
+    () =>
+      !isEditing &&
+      (Boolean(initial.newDebtName) ||
+        (initial.mode === 'claim' &&
+          !initial.debtId &&
+          activeDebts.length === 0)),
+  )
+  const [newDebtName, setNewDebtName] = useState(initial.newDebtName ?? '')
+  const [restoreArchivedDebt, setRestoreArchivedDebt] = useState(
+    initial.restoreArchivedDebt ?? false,
+  )
   const [claimAction, setClaimAction] = useState<ClaimAction>(
     initial.claimAction ??
       defaultClaimAction(
-        debts.find((debt) => debt.id === initial.debtId)?.direction ??
-          'you_owe',
+        debts.find((debt) => debt.id === initial.debtId)?.balance ?? 0,
       ),
   )
   const [adjustPolarity, setAdjustPolarity] = useState<AdjustPolarity>(
-    initial.adjustPolarity ?? 'decrease',
+    initial.adjustPolarity ?? 'toward_owed_to_you',
   )
   const [occurredAt, setOccurredAt] = useState(initial.occurredAt ?? 0)
   const isAutoSave = initial.autoSave === true
@@ -702,37 +790,75 @@ export function QuickAddSheet({
   // Income into an investment account adds no spendable cash to save from.
   const proposesSave = !fromAccount || isSpendableAccount(fromAccount)
   const sheetRecents = visibleRecents(recents, categories)
-  const selectedDebt = debts.find((debt) => debt.id === debtId)
+  const selectedDebt = creatingNewDebt
+    ? undefined
+    : debts.find((debt) => debt.id === debtId)
   const pickerDebts = debts.filter(
     (debt) => !debt.archived || debt.id === (initial.debtId ?? debtId),
   )
-  const activeDebts = debts.filter((debt) => !debt.archived)
   const mwkAccounts = pickerAccounts.filter(
     (account) => account.currency === 'MWK',
   )
-  const claimNeedsAccount =
-    mode === 'claim' && claimRequiresAccount(claimAction)
   const claimHidesAccount = mode === 'claim' && claimForbidsAccount(claimAction)
-  const nextRemaining =
-    mode === 'claim' && selectedDebt && amountMwk > 0
-      ? remainingAfterReplacement(
-          selectedDebt.remaining,
-          {
-            action: claimAction,
-            amount: amountMwk,
-            adjustPolarity:
-              claimAction === 'adjust' ? adjustPolarity : undefined,
-          },
-          isEditing && initial.claimAction
-            ? {
-                action: initial.claimAction,
-                amount: initial.amount ?? 0,
-                adjustPolarity: initial.adjustPolarity,
-              }
-            : undefined,
-        )
+  const trimmedNewDebtName = newDebtName.trim()
+  const newDebtHasActiveDuplicate =
+    creatingNewDebt &&
+    trimmedNewDebtName.length > 0 &&
+    activeDebts.some(
+      (debt) => debt.name.toLowerCase() === trimmedNewDebtName.toLowerCase(),
+    )
+  const claimBaseBalance = (() => {
+    if (creatingNewDebt) return 0
+    if (!selectedDebt) return 0
+    if (isEditing && initial.claimAction && initial.amount) {
+      return (
+        selectedDebt.balance -
+        claimBalanceDelta({
+          action: initial.claimAction,
+          amount: initial.amount,
+          adjustPolarity: initial.adjustPolarity,
+        })
+      )
+    }
+    return selectedDebt.balance
+  })()
+  const nextClaimBalance =
+    mode === 'claim' && (selectedDebt || creatingNewDebt)
+      ? amountMwk > 0
+        ? balanceAfterReplacement(
+            selectedDebt ? selectedDebt.balance : 0,
+            {
+              action: claimAction,
+              amount: amountMwk,
+              adjustPolarity:
+                claimAction === 'adjust' ? adjustPolarity : undefined,
+            },
+            isEditing && initial.claimAction && selectedDebt
+              ? {
+                  action: initial.claimAction,
+                  amount: initial.amount ?? 0,
+                  adjustPolarity: initial.adjustPolarity,
+                }
+              : undefined,
+          )
+        : claimBaseBalance
       : null
-  const claimWouldGoNegative = nextRemaining !== null && nextRemaining < 0
+  const claimTargetName = creatingNewDebt
+    ? trimmedNewDebtName || undefined
+    : selectedDebt?.name
+  const claimPreview =
+    mode === 'claim' &&
+    nextClaimBalance !== null &&
+    (selectedDebt || trimmedNewDebtName.length > 0)
+      ? describeMovementPreview({
+          currentBalance: claimBaseBalance,
+          nextBalance: nextClaimBalance,
+          action: claimAction,
+          amount: amountMwk,
+          debtName: claimTargetName,
+          formatAmount: formatK,
+        })
+      : null
   // The server rejects transfers that round to $0.00 on the USD side.
   const transferTooSmallForUsd =
     mode === 'transfer' &&
@@ -740,15 +866,17 @@ export function QuickAddSheet({
     amountMwk > 0 &&
     conversionRate > 0 &&
     usdLegAmount(amountMwk, conversionRate) === null
+  const claimTargetValid = creatingNewDebt
+    ? trimmedNewDebtName.length > 0 && !newDebtHasActiveDuplicate
+    : Boolean(debtId)
   const canSave =
     amount > 0 &&
     amountMwk > 0 &&
     (amountCurrency !== 'USD' || conversionRate > 0) &&
-    !claimWouldGoNegative &&
     !transferTooSmallForUsd &&
     (isAutoSave ||
       (mode === 'claim'
-        ? Boolean(debtId) && (!claimNeedsAccount || Boolean(accountId))
+        ? claimTargetValid
         : Boolean(accountId) &&
           (mode !== 'transfer' || accountId !== toAccountId)))
 
@@ -829,19 +957,20 @@ export function QuickAddSheet({
       })
       return
     }
+    const resolvedClaimAccountId =
+      mode === 'claim' && (claimHidesAccount || !accountId)
+        ? undefined
+        : accountId
     onSave({
       transactionId: initial.transactionId,
       type: mode,
       amount: amountMwk,
       categoryId: mode !== 'expense' ? undefined : categoryId,
-      accountId:
-        mode === 'claim' && (claimHidesAccount || !accountId)
-          ? undefined
-          : accountId,
+      accountId: resolvedClaimAccountId,
       toAccountId: mode !== 'transfer' ? undefined : toAccountId,
       payee:
         mode === 'claim'
-          ? (selectedDebt?.name ?? (payee.trim() || 'Debt'))
+          ? (claimTargetName ?? (payee.trim() || 'Debt'))
           : mode === 'transfer'
             ? 'Transfer'
             : payee.trim() ||
@@ -856,10 +985,18 @@ export function QuickAddSheet({
       reconcile: initial.reconcile,
       fromSavings:
         ((mode === 'expense' || mode === 'transfer') && fromSavings) ||
-        (mode === 'claim' && fromSavings && claimAllowsFromSavings(claimAction))
+        (mode === 'claim' &&
+          fromSavings &&
+          claimAllowsFromSavings(claimAction, Boolean(resolvedClaimAccountId)))
           ? true
           : undefined,
-      debtId: mode === 'claim' ? debtId : undefined,
+      debtId: mode === 'claim' && !creatingNewDebt ? debtId : undefined,
+      newDebtName:
+        mode === 'claim' && creatingNewDebt ? trimmedNewDebtName : undefined,
+      restoreArchivedDebt:
+        mode === 'claim' && !creatingNewDebt && restoreArchivedDebt
+          ? true
+          : undefined,
       claimAction: mode === 'claim' ? claimAction : undefined,
       adjustPolarity:
         mode === 'claim' && claimAction === 'adjust'
@@ -946,7 +1083,7 @@ export function QuickAddSheet({
       : mode === 'income'
         ? `Log income${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
         : mode === 'claim'
-          ? `${claimActionLabel(claimAction, adjustPolarity)}${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
+          ? `${claimPreview?.verb ?? claimActionLabel(claimAction)}${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
           : `Move${amount ? ` ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
 
   // Optional fields behind "More details", summarised while collapsed.
@@ -1011,9 +1148,17 @@ export function QuickAddSheet({
     } else if (mode === 'transfer' || nextMode === 'claim') {
       setAccountId(nextAccountId)
     }
-    if (nextMode === 'claim' && !debtId && activeDebts[0]) {
-      setDebtId(activeDebts[0].id)
-      setClaimAction(defaultClaimAction(activeDebts[0].direction))
+    if (nextMode === 'claim') {
+      if (!debtId && !creatingNewDebt) {
+        if (activeDebts[0]) {
+          setDebtId(activeDebts[0].id)
+          setRestoreArchivedDebt(false)
+          setClaimAction(defaultClaimAction(activeDebts[0].balance))
+        } else {
+          setCreatingNewDebt(true)
+          setClaimAction('give')
+        }
+      }
     }
     if (nextMode === 'income' && !sourceId && !isEditing) {
       setSourceId(defaultIncomeSourceId(incomeSources))
@@ -1058,7 +1203,9 @@ export function QuickAddSheet({
             <p className="mr-11 flex min-h-11 items-center text-lg leading-tight font-bold text-sea-ink sm:min-h-10">
               {isAutoSave
                 ? 'Auto-save → Savings'
-                : claimActionLabel(claimAction, adjustPolarity)}
+                : selectedDebt
+                  ? `Debt · ${selectedDebt.name}`
+                  : claimActionLabel(claimAction)}
             </p>
           ) : (
             <ModeSwitch
@@ -1216,24 +1363,58 @@ export function QuickAddSheet({
             {!isAutoSave && mode === 'claim' && (
               <ClaimFields
                 debts={pickerDebts}
+                allDebts={debts}
                 mwkAccounts={mwkAccounts}
                 debtId={debtId}
+                creatingNew={creatingNewDebt}
+                newDebtName={newDebtName}
+                restoreArchivedDebt={restoreArchivedDebt}
                 claimAction={claimAction}
                 adjustPolarity={adjustPolarity}
                 accountId={accountId}
                 fromSavings={fromSavings}
-                lockIdentity={isEditing}
-                nextRemaining={nextRemaining}
-                onDebtId={(id) => {
+                lockDebt={isEditing}
+                baseBalance={claimBaseBalance}
+                previewSummary={claimPreview?.summary ?? null}
+                hasAmount={amountMwk > 0}
+                onSelectDebt={(id) => {
+                  setCreatingNewDebt(false)
+                  setNewDebtName('')
+                  setRestoreArchivedDebt(false)
                   setDebtId(id)
                   const debt = debts.find((item) => item.id === id)
                   if (debt && !isEditing) {
-                    setClaimAction(defaultClaimAction(debt.direction))
+                    setClaimAction(defaultClaimAction(debt.balance))
                   }
                 }}
-                onClaimAction={setClaimAction}
+                onStartCreate={() => {
+                  setCreatingNewDebt(true)
+                  setDebtId('')
+                  setRestoreArchivedDebt(false)
+                }}
+                onNewDebtName={setNewDebtName}
+                onRestoreArchived={(archivedDebt) => {
+                  setCreatingNewDebt(false)
+                  setNewDebtName('')
+                  setDebtId(archivedDebt.id)
+                  setRestoreArchivedDebt(true)
+                  if (!isEditing) {
+                    setClaimAction(defaultClaimAction(archivedDebt.balance))
+                  }
+                }}
+                onClaimAction={(nextAction) => {
+                  setClaimAction(nextAction)
+                  if (nextAction !== 'give') {
+                    setFromSavings(false)
+                  }
+                }}
                 onAdjustPolarity={setAdjustPolarity}
-                onAccountId={setAccountId}
+                onAccountId={(nextAccountId) => {
+                  setAccountId(nextAccountId)
+                  if (!nextAccountId) {
+                    setFromSavings(false)
+                  }
+                }}
                 onFromSavings={setFromSavings}
               />
             )}

@@ -172,6 +172,8 @@ export function useQuickAddSheet({
             : undefined,
           toAccountId: payload.toAccountId as Id<'accounts'> | undefined,
           debtId: payload.debtId ? (payload.debtId as Id<'debts'>) : undefined,
+          newDebtName: payload.newDebtName,
+          restoreArchivedDebt: payload.restoreArchivedDebt,
           claimAction: payload.claimAction,
           adjustPolarity: payload.adjustPolarity,
           items: payload.items,

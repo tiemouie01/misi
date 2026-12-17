@@ -1,13 +1,20 @@
 import {
+  ArrowDownLeft,
   ArrowDownToLine,
   ArrowLeftRight,
+  ArrowUpRight,
   PiggyBank,
   ReceiptText,
   Scale,
   Tag,
 } from 'lucide-react'
 
-import { claimFeedTitle } from '../../../shared/claim'
+import {
+  claimAdjustDetail,
+  claimCashKind,
+  claimFeedTitle,
+  normalizeClaimAction,
+} from '../../../shared/claim'
 
 import {
   AlertDialog,
@@ -56,10 +63,14 @@ function transactionAmountLabel(transaction: Txn, money: TransactionMoney) {
   const debit = money.format(-value)
   if (transaction.type === 'expense') return debit
   if (transaction.type === 'income') return credit
-  if (transaction.type === 'claim' && transaction.accountId) {
-    const action = transaction.claimAction
-    if (action === 'borrow' || action === 'collect') return credit
-    if (action === 'repay' || action === 'lend') return debit
+  if (
+    transaction.type === 'claim' &&
+    transaction.accountId &&
+    transaction.claimAction
+  ) {
+    const cash = claimCashKind(transaction.claimAction)
+    if (cash === 'in') return credit
+    if (cash === 'out') return debit
   }
   return plain
 }
@@ -174,21 +185,40 @@ function rowCopy(
             : 'Put into Savings',
         account: transaction.autoSave ? 'Auto-save' : 'Savings',
       })
-    case 'claim':
+    case 'claim': {
+      const action = transaction.claimAction
+        ? normalizeClaimAction(transaction.claimAction)
+        : undefined
+      if (action === 'give') {
+        return withExtras({
+          icon: ArrowUpRight,
+          color: transaction.accountId ? 'var(--coral)' : 'var(--lagoon-deep)',
+          title: claimFeedTitle(action, transaction.payee),
+          account: transaction.accountId
+            ? `From ${accountName(transaction.accountId)}`
+            : 'Balance only',
+        })
+      }
+      if (action === 'receive') {
+        return withExtras({
+          icon: ArrowDownLeft,
+          color: transaction.accountId ? 'var(--palm)' : 'var(--lagoon-deep)',
+          title: claimFeedTitle(action, transaction.payee),
+          account: transaction.accountId
+            ? `Into ${accountName(transaction.accountId)}`
+            : 'Balance only',
+        })
+      }
       return withExtras({
         icon: Scale,
-        color: 'var(--coral)',
-        title: transaction.claimAction
-          ? claimFeedTitle(
-              transaction.claimAction,
-              transaction.payee,
-              transaction.adjustPolarity,
-            )
+        color: 'var(--tide)',
+        title: action
+          ? claimFeedTitle(action, transaction.payee)
           : transaction.payee,
-        account: transaction.accountId
-          ? accountName(transaction.accountId)
-          : 'No account',
+        detail: claimAdjustDetail(transaction.adjustPolarity),
+        account: 'Balance only',
       })
+    }
     default: {
       const category = resolveCategory(categories, transaction.categoryId)
       const title = transaction.payee || category?.name || 'Spending'

@@ -230,11 +230,11 @@ function AppDashboard({
   const debts = useMemo(() => data.debts.map(mapDebt), [data.debts])
   const activeDebts = debts.filter((debt) => !debt.archived)
   const youOwe = activeDebts
-    .filter((debt) => debt.direction === 'you_owe')
-    .reduce((sum, debt) => sum + debt.remaining, 0)
+    .filter((debt) => debt.balance < 0)
+    .reduce((sum, debt) => sum + Math.abs(debt.balance), 0)
   const owedToYou = activeDebts
-    .filter((debt) => debt.direction === 'owed_to_you')
-    .reduce((sum, debt) => sum + debt.remaining, 0)
+    .filter((debt) => debt.balance > 0)
+    .reduce((sum, debt) => sum + debt.balance, 0)
 
   const activeAccounts = accounts.filter((account) => !account.archived)
   const totalInAccounts = activeAccounts.reduce(
