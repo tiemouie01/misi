@@ -28,7 +28,7 @@ interface ReconcileCardProps {
   lastClosed: string
   onActualChange: (accountId: string, actual: number) => void
   onAbsorb: (accountId: string) => void
-  /** Records an investment account's gain as income for the cycle. */
+  /** Records an investment account's gain as investment growth, outside cycle income. */
   onLogReturn: (accountId: string) => void
   onLogMissing: (initial: QuickAddInitial) => void
   animationDelay: string
@@ -200,8 +200,8 @@ export function ReconcileCard({
                   </div>
                   {drift > 0 && !spendable && (
                     <p className="mt-3 border-t border-(--line) pt-3 text-[0.8rem] text-sea-ink-soft">
-                      A return counts as income this cycle, but stays out of
-                      free to spend until you move it.
+                      Logged as investment growth, separate from your budget
+                      income and free to spend.
                     </p>
                   )}
                   {drift !== 0 && (

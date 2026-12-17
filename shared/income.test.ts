@@ -5,7 +5,6 @@ import {
   arrivedAmountForPlan,
   incomeSourceStatus,
   landedAmountForSource,
-  spendableExpectedIncome,
   summarizeCycleIncome,
   totalActualIncome,
 } from './income.ts'
@@ -113,7 +112,7 @@ test('income linked to a source with no plan this cycle counts as unplanned', ()
   assert.equal(summary.expectedIncome, 1_080_000)
 })
 
-test('investment returns count as income but are reported apart', () => {
+test('investment returns are excluded from cycle income and tracked separately', () => {
   const summary = summarizeCycleIncome({
     transactions: [
       { type: 'income', amount: 30_000, accountId: 'unit-trust' },
@@ -123,9 +122,46 @@ test('investment returns count as income but are reported apart', () => {
     nonSpendableAccountIds: new Set(['unit-trust']),
   })
 
-  assert.equal(summary.actualIncome, 50_000)
-  assert.equal(summary.expectedIncome, 1_050_000)
+  assert.equal(summary.actualIncome, 20_000)
+  assert.equal(summary.unassignedIncome, 20_000)
+  assert.equal(summary.expectedIncome, 1_020_000)
   assert.equal(summary.investmentIncome, 30_000)
+})
+
+test('investment return alone does not inflate expected or actual cycle income', () => {
+  const summary = summarizeCycleIncome({
+    transactions: [
+      { type: 'income', amount: 300_000, accountId: 'unit-trust' },
+    ],
+    plans: [salaryPlan],
+    nonSpendableAccountIds: new Set(['unit-trust']),
+  })
+
+  assert.equal(summary.plannedIncome, 1_000_000)
+  assert.equal(summary.actualIncome, 0)
+  assert.equal(summary.unassignedIncome, 0)
+  assert.equal(summary.expectedIncome, 1_000_000)
+  assert.equal(summary.investmentIncome, 300_000)
+})
+
+test('planned source income deposited into a non-spendable account still lands on that source', () => {
+  const summary = summarizeCycleIncome({
+    transactions: [
+      {
+        type: 'income',
+        amount: 1_000_000,
+        sourceId: 'salary',
+        accountId: 'usd-account',
+      },
+    ],
+    plans: [salaryPlan],
+    nonSpendableAccountIds: new Set(['usd-account']),
+  })
+
+  assert.equal(summary.actualIncome, 1_000_000)
+  assert.equal(summary.expectedIncome, 1_000_000)
+  assert.equal(summary.unassignedIncome, 0)
+  assert.equal(summary.investmentIncome, 0)
 })
 
 test('a line ticked off by hand counts as arrived in full', () => {
@@ -174,10 +210,4 @@ test('linked income above plan raises expected income so it never trails actual 
   assert.equal(summary.plannedIncome, 1_200_000)
   assert.equal(summary.actualIncome, 1_300_000)
   assert.equal(summary.expectedIncome, 1_300_000)
-})
-
-test('spendable expected income excludes non-spendable investment returns', () => {
-  assert.equal(spendableExpectedIncome(1_450_000, 150_000), 1_300_000)
-  assert.equal(spendableExpectedIncome(100_000, 150_000), 0)
-  assert.equal(spendableExpectedIncome(1_200_000, 0), 1_200_000)
 })

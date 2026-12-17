@@ -57,7 +57,7 @@ export function ReconcileTask() {
     [data?.categories],
   )
 
-  // Investment accounts are checked too, so a return can be logged as income.
+  // Investment accounts are checked too, so a return can be logged as investment growth.
   const expectedBalances = useMemo(
     () =>
       accounts
@@ -136,7 +136,7 @@ export function ReconcileTask() {
         actual: balance.actual,
         note: reconcileNote,
       })
-      toast.success('Investment return logged as income')
+      toast.success('Investment return logged')
     } catch (error) {
       toast.error(
         errorMessage(error, 'Unable to log the investment return. Try again.'),

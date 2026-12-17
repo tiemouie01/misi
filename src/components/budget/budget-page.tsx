@@ -447,7 +447,6 @@ function AllocationCard({
   const spendingLimit = positiveAmount(cycle.spendingLimit)
   const allocation = computeBudgetAllocation({
     expectedIncome: cycle.expectedIncome,
-    investmentIncome: cycle.investmentIncome,
     spendingLimit,
     needsPlanned: needs,
     wantsPlanned: wants,
@@ -459,7 +458,6 @@ function AllocationCard({
     wants: { label: 'Wants', color: 'var(--coral)' },
     otherSpending: { label: 'Other spending', color: 'var(--lagoon)' },
     savings: { label: 'Savings', color: 'var(--palm)' },
-    investments: { label: 'Investments', color: 'var(--sea-ink-soft)' },
     unallocated: {
       label: unallocated < 0 ? 'Planned too much' : 'Not planned yet',
       color: unallocated < 0 ? 'var(--coral-deep)' : 'var(--sun)',
@@ -955,20 +953,17 @@ function IncomeSourcesCard({
   const actualTotal = Math.max(totalActual, actual + unassigned)
   const actualPercent =
     planned > 0 ? clampPercent((actualTotal / planned) * 100) : 0
-  const investment = Math.min(
-    unassigned,
-    positiveAmount(cycle.investmentIncome),
-  )
+  const investment = positiveAmount(cycle.investmentIncome)
   const unassignedNotice = (
     <>
-      {unassigned - investment > 0 ? (
+      {unassigned > 0 ? (
         <div className="rounded-2xl bg-sun/12 px-3.5 py-3 text-sm">
           <div className="flex items-center justify-between gap-3">
             <span className="font-semibold text-sea-ink">
               Income without a source
             </span>
             <span className="font-bold text-sea-ink tabular-nums">
-              {money(unassigned - investment)}
+              {money(unassigned)}
             </span>
           </div>
           <p className="mt-1 text-[0.8rem] text-sea-ink-soft">
@@ -987,8 +982,8 @@ function IncomeSourcesCard({
             </span>
           </div>
           <p className="mt-1 text-[0.8rem] text-sea-ink-soft">
-            Counted as income this cycle. It stays in your investment accounts,
-            so it isn&apos;t free to spend until you move it.
+            Not counted in your budget income. Tracked on your investment
+            accounts and net worth.
           </p>
         </div>
       ) : null}
@@ -1691,7 +1686,6 @@ export function BudgetPage({
 
   const expectedIncome = positiveAmount(selectedCycle.expectedIncome)
   const actualIncome = positiveAmount(selectedCycle.actualIncome)
-  const investmentIncome = positiveAmount(selectedCycle.investmentIncome)
   const editingOneOff = oneOffDialog.income
   const openCategory = selectedCycle.categories.find(
     (category) => category.id === openCategoryId,
@@ -1703,7 +1697,6 @@ export function BudgetPage({
   const spendingLimit = positiveAmount(selectedCycle.spendingLimit)
   const { unallocated } = computeBudgetAllocation({
     expectedIncome,
-    investmentIncome,
     spendingLimit,
     needsPlanned: groupTotal(selectedCycle.categories, 'needs'),
     wantsPlanned: groupTotal(selectedCycle.categories, 'wants'),
@@ -1790,11 +1783,7 @@ export function BudgetPage({
             value={money(expectedIncome)}
             detail={
               actualIncome > 0
-                ? `${money(actualIncome)} arrived so far${
-                    investmentIncome > 0
-                      ? `, ${money(investmentIncome)} of it in investments`
-                      : ''
-                  }`
+                ? `${money(actualIncome)} arrived so far`
                 : 'Nothing arrived yet'
             }
           />
