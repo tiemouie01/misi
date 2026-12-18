@@ -8,12 +8,21 @@
  * carry the meaning.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { canRest, unit } from './motion'
 import { MISI_DURATION, MisiWave } from './misi-wave'
 import type { MisiMood, MisiPalette } from './misi-wave'
 
+export type WaveHandle = { play: (reaction: 'dip' | 'swell') => void }
+
 export type MisiWaveLiveProps = {
+  ref?: React.Ref<WaveHandle>
   mood?: MisiMood
   moodKey?: number // bump to replay the same mood
   level?: number
@@ -25,6 +34,7 @@ export type MisiWaveLiveProps = {
 }
 
 export function MisiWaveLive({
+  ref: handle,
   mood = 'idle',
   moodKey = 0,
   level = 1,
@@ -147,6 +157,8 @@ export function MisiWaveLive({
     }
   }, [wake, reducedMotion])
 
+  useImperativeHandle(handle, () => ({ play: wake }), [wake])
+
   // A tap wobbles it, but never cuts a splash or a toss short.
   const tap = () => {
     const m = run.current.mood
@@ -158,16 +170,21 @@ export function MisiWaveLive({
       ref={ref}
       aria-hidden
       className={className}
+      data-mood={frame.mood}
       data-resting={frame.energy === 0}
       style={{
-        width: size,
-        height: (size * 116) / 120,
+        width: `var(--wave-width, ${size}px)`,
+        aspectRatio: '120 / 116',
         touchAction: 'manipulation',
+        // Isolate SVG repaints from the glass and water behind the wave.
+        contain: 'layout paint',
+        transform: 'translateZ(0)',
       }}
       onClick={tap}
       onPointerEnter={(e) => e.pointerType === 'mouse' && wake()}
     >
       <MisiWave
+        className="size-full"
         t={frame.t}
         mood={frame.mood}
         moodStart={frame.start}
