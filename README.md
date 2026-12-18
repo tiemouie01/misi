@@ -109,6 +109,14 @@ CONVEX_DEPLOY_KEY=prod:...    # production
 CONVEX_DEPLOY_KEY=preview:... # preview
 ```
 
+In Convex project settings, generate a preview deploy key for Vercel Preview.
+Keep production URLs, auth secrets, analytics and OAuth settings out of Preview.
+Convex supplies the backend URLs during the build. Before pushing functions,
+the preview build sets `SITE_URL` to the unique Vercel deployment URL and
+initializes a random `BETTER_AUTH_SECRET` if missing. Use that deployment URL
+for email sign-in. Each branch reuses its own preview backend, so use synthetic
+data and separate test credentials.
+
 Scope the production key exclusively to Production. The script rejects
 production keys unless `VERCEL_ENV=production`. Enable Vercel system variables
 and Git fork protection. Never share production keys with preview builds,

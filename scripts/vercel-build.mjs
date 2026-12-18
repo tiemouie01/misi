@@ -11,10 +11,8 @@ if (!deployKey) {
   console.error(`
 Missing CONVEX_DEPLOY_KEY.
 
-In the Convex dashboard, open your production deployment → Settings →
-Generate Production Deploy Key, then add it in Vercel as:
-
-  CONVEX_DEPLOY_KEY=<paste the full key, usually starts with prod: or preview:>
+Set a production key only in Vercel Production and a preview deploy key
+only in Vercel Preview. Generate these separately in the Convex dashboard.
 
 Do not put that value in CONVEX_DEPLOYMENT. Remove CONVEX_DEPLOYMENT from
 Vercel env vars if it is set.
@@ -47,6 +45,12 @@ if (deployKey.startsWith('prod:') && VERCEL_ENV !== 'production') {
   process.exit(1)
 }
 
+const preview = deployKey.startsWith('preview:')
+if (preview && VERCEL_ENV !== 'preview') {
+  console.error('Preview Convex keys are restricted to preview builds.')
+  process.exit(1)
+}
+
 if (VERCEL_GIT_COMMIT_SHA && VERCEL_GIT_REPO_OWNER && VERCEL_GIT_REPO_SLUG) {
   process.env.VITE_SOURCE_URL ||= `https://github.com/${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}/tree/${VERCEL_GIT_COMMIT_SHA}`
 }
@@ -65,7 +69,9 @@ const result = spawnSync(
     '--cmd-url-env-var-name',
     'VITE_CONVEX_URL',
     '--cmd',
-    'pnpm run build',
+    preview
+      ? 'node scripts/configure-preview.mjs && pnpm run build'
+      : 'pnpm run build',
   ],
   {
     stdio: 'inherit',
