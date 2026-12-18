@@ -9,6 +9,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
 
 const config = defineConfig({
+  build: { license: { fileName: 'third-party-licenses.md' } },
   resolve: { tsconfigPaths: true },
   ssr: { noExternal: ['@convex-dev/better-auth'] },
   plugins: [

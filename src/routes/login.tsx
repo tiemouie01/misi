@@ -8,6 +8,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
 import { GlassBar, PILL_GLASS } from '#/components/marketing/glass-bar'
+import { SourceLink } from '#/components/source-link'
 import { BrandMark } from '#/components/misi-mark'
 import { ThemeToggle } from '#/components/theme-toggle'
 import { Button } from '#/components/ui/button'
@@ -282,6 +283,9 @@ function LoginPage() {
               {isSignIn ? 'Make an account' : 'Sign in'}
             </GlassButton>
           </p>
+          <div className="mt-3 text-center">
+            <SourceLink />
+          </div>
         </div>
       </main>
     </div>

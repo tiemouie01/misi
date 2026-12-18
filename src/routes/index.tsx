@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 
 import { GlassTile } from '#/components/app/home-glass'
+import { SourceLink } from '#/components/source-link'
 import { AppPreview } from '#/components/marketing/app-preview'
 import { GlassBar, PILL_GLASS } from '#/components/marketing/glass-bar'
 import { BrandMark, MisiMark } from '#/components/misi-mark'
@@ -367,6 +368,7 @@ function Home() {
             </span>
           </span>
           <p>Misi means “water”.</p>
+          <SourceLink />
         </div>
       </footer>
     </div>

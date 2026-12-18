@@ -36,6 +36,21 @@ If you pasted the key into CONVEX_DEPLOYMENT instead, move it to CONVEX_DEPLOY_K
   process.exit(1)
 }
 
+const {
+  VERCEL_ENV,
+  VERCEL_GIT_COMMIT_SHA,
+  VERCEL_GIT_REPO_OWNER,
+  VERCEL_GIT_REPO_SLUG,
+} = process.env
+if (deployKey.startsWith('prod:') && VERCEL_ENV !== 'production') {
+  console.error('Production Convex keys are restricted to production builds.')
+  process.exit(1)
+}
+
+if (VERCEL_GIT_COMMIT_SHA && VERCEL_GIT_REPO_OWNER && VERCEL_GIT_REPO_SLUG) {
+  process.env.VITE_SOURCE_URL ||= `https://github.com/${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}/tree/${VERCEL_GIT_COMMIT_SHA}`
+}
+
 // Local/dev selection must not override deploy-key auth on Vercel.
 delete process.env.CONVEX_DEPLOYMENT
 

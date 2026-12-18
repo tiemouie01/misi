@@ -1,0 +1,14 @@
+name: Feature request
+description: Propose an improvement to Misi.
+body:
+  - type: textarea
+    attributes:
+      label: What problem should this solve?
+      description: Use fictional data and omit personal details.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Suggested behavior and alternatives
+    validations:
+      required: true

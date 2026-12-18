@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { api } from '../../../convex/_generated/api'
 import { AppProviders } from '#/components/app/app-providers'
+import { SourceLink } from '#/components/source-link'
 import { AccountSection } from '#/components/settings/account-section'
 import { AccountsSection } from '#/components/settings/accounts-section'
 import { AppearanceSection } from '#/components/settings/appearance-section'
@@ -44,6 +45,7 @@ function SettingsPage() {
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6">
             <AppearanceSection />
             <AccountSection />
+            <SourceLink />
           </div>
         </div>
       </main>
