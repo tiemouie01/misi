@@ -3,6 +3,31 @@
 Misi is a cycle-based personal finance app built with TanStack Start, Convex,
 and Better Auth.
 
+## License and source
+
+Copyright © 2026 Timothy Miamba and Misi contributors.
+
+Misi is free software under the [GNU Affero General Public License version 3
+only](LICENSE) (`AGPL-3.0-only`). You may use, modify and redistribute it under
+those terms. It comes without warranty, to the extent permitted by law.
+[Third-party materials](THIRD_PARTY_NOTICES.md) retain their own licenses.
+See the [trademark policy](TRADEMARK.md) for the Misi name and logo.
+
+If you run a modified version over a network, prominently offer every remote
+user free access to the corresponding source for that version under the AGPL.
+Include your modifications and the scripts needed to build and run them.
+Keep credentials and user data private.
+
+The landing page, login page and app Settings link to the source. Vercel GitHub
+builds use the deployed commit by default. For other deployments, set
+`VITE_SOURCE_URL` before building to a public archive or commit matching the
+running version, including any backend changes. Test the link while signed out.
+Update it for each release. A link to an unmodified upstream repository does
+not cover local changes.
+
+Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md)
+before contributing. [Report vulnerabilities privately](SECURITY.md).
+
 ## Development
 
 To run this application:
@@ -84,7 +109,10 @@ CONVEX_DEPLOY_KEY=prod:...    # production
 CONVEX_DEPLOY_KEY=preview:... # preview
 ```
 
-The key must start with `prod:` or `preview:`. Development keys are rejected.
+Scope the production key exclusively to Production. The script rejects
+production keys unless `VERCEL_ENV=production`. Enable Vercel system variables
+and Git fork protection. Never share production keys with preview builds,
+even when the build script rejects them. Development keys are rejected.
 Do not set `CONVEX_DEPLOYMENT` in Vercel; it selects user-token auth and is not
 the CI credential used by the build script. Configure Convex deployment
 variables such as `SITE_URL`, `BETTER_AUTH_SECRET`, and the optional Google

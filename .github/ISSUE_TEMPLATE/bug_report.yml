@@ -1,0 +1,17 @@
+name: Bug report
+description: Report unexpected behavior using synthetic data.
+body:
+  - type: markdown
+    attributes:
+      value: Never include financial records, secrets or identifying details. Report security problems privately via the Security tab.
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Include your browser, device and app version if available.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
