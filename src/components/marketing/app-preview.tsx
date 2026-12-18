@@ -6,6 +6,7 @@ import {
   Wallet,
 } from 'lucide-react'
 
+import { MisiWaveLive } from '#/components/mascot/misi-wave-live'
 import { GlassTile } from '#/components/app/home-glass'
 import { Badge } from '#/components/ui/badge'
 import { Card } from '#/components/ui/card'
@@ -49,7 +50,14 @@ export function AppPreview() {
       <GlassTile className="gap-5 rounded-[2.25rem] p-3 sm:p-4">
         <div className="px-3 pt-3 sm:px-4 sm:pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-sea-ink-soft">
-            <p className="text-base text-(--water-foam)">Left to spend</p>
+            <div className="flex items-center gap-2">
+              <MisiWaveLive
+                className="lg:[--wave-width:64px]"
+                size={52}
+                level={spendingLeft / CYCLE.spendingLimit}
+              />
+              <p className="text-base text-(--water-foam)">Left to spend</p>
+            </div>
             <Badge
               variant="secondary"
               className="gap-1.5 py-1.5 text-xs tracking-normal"

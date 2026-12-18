@@ -6,8 +6,11 @@ import {
   Landmark,
   TriangleAlert,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { MisiWaveLive } from '#/components/mascot/misi-wave-live'
+import type { WaveHandle } from '#/components/mascot/misi-wave-live'
+import { transactionLogged } from '#/lib/use-quick-add-sheet'
 import { GlassTile } from '#/components/app/home-glass'
 import { SpendingSheet } from '#/components/app/spending-sheet'
 import { Button } from '#/components/ui/button'
@@ -178,9 +181,29 @@ export function SummaryTiles({
 }: SummaryTilesProps) {
   const money = formatMoney ?? formatK
   const hasPlan = spendingLimit > 0
+  const wave = useRef<WaveHandle>(null)
+  const level = hasPlan ? spendingLeft / spendingLimit : 1
+  useEffect(() => {
+    function reactToSave(event: Event) {
+      if (!(event instanceof CustomEvent)) return
+      if (event.detail === 'expense') wave.current?.play('dip')
+      if (event.detail === 'income') wave.current?.play('swell')
+    }
+    window.addEventListener(transactionLogged, reactToSave)
+    return () => window.removeEventListener(transactionLogged, reactToSave)
+  }, [])
   const netWorth = totalInAccounts - youOwe + owedToYou
   const [chartOpen, setChartOpen] = useState(false)
   const openChart = spend && hasPlan ? () => setChartOpen(true) : undefined
+
+  const balance = money(hasPlan ? spendingLeft : 0)
+  const payday = (
+    <>
+      <CalendarDays aria-hidden className="size-4 text-(--water-foam)" />
+      Payday {paydayLabel}
+    </>
+  )
+  const paceChip = hasPlan && <PaceChip pace={pace} onOpen={openChart} />
 
   const balanceClass = cn(
     'text-[clamp(1.75rem,13cqi,4.5rem)] leading-none font-extrabold tracking-[-0.045em] wrap-anywhere tabular-nums',
@@ -192,21 +215,37 @@ export function SummaryTiles({
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-2 xl:gap-x-6">
       {/* The main number, on the biggest pane, over a tube of water. */}
-      <GlassTile className="@container col-span-2 justify-center gap-4 p-5 sm:gap-5 sm:p-8 xl:col-span-1 xl:row-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold tracking-tight text-sea-ink sm:text-xl">
-            Left to spend
-          </h2>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--chip-line) bg-(--water-light)/10 px-3 py-1 text-xs font-semibold text-sea-ink-soft sm:text-sm">
-            <CalendarDays aria-hidden className="size-4 text-(--water-foam)" />
-            Payday {paydayLabel}
-          </span>
+      <GlassTile className="@container col-span-2 justify-center gap-3 p-5 sm:gap-5 sm:p-8 xl:col-span-1 xl:row-span-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col items-start gap-x-3 gap-y-1 sm:flex-row sm:flex-wrap sm:items-center">
+            <h2 className="font-display text-[1.1875rem] font-semibold tracking-tight text-sea-ink sm:text-xl">
+              Left to spend
+            </h2>
+            <p
+              className={cn(balanceClass, 'max-w-full leading-[1.1] sm:hidden')}
+              style={{
+                fontSize: `clamp(1.375rem, ${Math.min(12.4, 108 / balance.length)}cqi, 2.625rem)`,
+              }}
+            >
+              {balance}
+            </p>
+            <span className="hidden items-center gap-1.5 rounded-full border border-(--chip-line) bg-(--water-light)/10 px-3 py-1 text-sm font-semibold text-sea-ink-soft sm:inline-flex">
+              {payday}
+            </span>
+          </div>
+          <MisiWaveLive
+            ref={wave}
+            className="shrink-0 max-sm:[--wave-width:min(24.2cqi,82px)] lg:[--wave-width:68px]"
+            size={48}
+            level={level}
+            mood={level < 0 ? 'choppy' : level <= 0.15 ? 'low' : 'idle'}
+          />
         </div>
         {hasPlan ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className={balanceClass}>{money(spendingLeft)}</p>
-              <PaceChip pace={pace} onOpen={openChart} />
+            <div className="hidden flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex">
+              <p className={balanceClass}>{balance}</p>
+              {paceChip}
             </div>
             {/* Water that drains as money is spent. */}
             <Progress
@@ -234,7 +273,7 @@ export function SummaryTiles({
           </>
         ) : (
           <>
-            <p className={balanceClass}>{money(0)}</p>
+            <p className={cn(balanceClass, 'hidden sm:block')}>{balance}</p>
             <p className="text-sm text-sea-ink-soft">
               You haven't planned this month's spending yet.{' '}
               <Link
@@ -246,6 +285,12 @@ export function SummaryTiles({
             </p>
           </>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3 sm:hidden">
+          <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-sea-ink-soft">
+            {payday}
+          </span>
+          {paceChip}
+        </div>
       </GlassTile>
 
       <GlassTile
