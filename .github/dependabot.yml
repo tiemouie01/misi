@@ -4,11 +4,36 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 1
     groups:
       actions:
+        patterns: ['*']
+      actions-security:
+        applies-to: security-updates
         patterns: ['*']
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0 # Security updates only
+    # Disable routine version bumps. GitHub caps security PRs separately at 10.
+    open-pull-requests-limit: 0
+    groups:
+      tooling-patches:
+        applies-to: security-updates
+        dependency-type: development
+        patterns:
+          [
+            'brace-expansion',
+            'launch-editor',
+            'minimatch',
+            'postcss-selector-parser',
+          ]
+        update-types: [patch]
+      development-security:
+        applies-to: security-updates
+        dependency-type: development
+        patterns: ['*']
+      runtime-security:
+        applies-to: security-updates
+        dependency-type: production
+        patterns: ['*']

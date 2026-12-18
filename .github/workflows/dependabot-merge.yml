@@ -1,0 +1,65 @@
+name: Queue Dependabot patches
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  queue:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/') &&
+      github.event.workflow_run.pull_requests[0].base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      checks: read
+      statuses: read
+    steps:
+      # Only run the trusted default-branch policy. Never check out PR code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the signed commit and lockfile
+        id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/pulls/$PR" | jq -e --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .state == "open" and (.draft | not) and .user.login == "dependabot[bot]" and
+            .head.repo.full_name == $repo and .head.sha == $sha and .base.ref == "main" and
+            .commits == 1 and .changed_files == 1' >/dev/null || exit 0
+          gh api "$repo/commits/$HEAD_SHA" | jq -e --arg base "$GITHUB_SHA" '
+            .author.login == "dependabot[bot]" and .commit.verification.verified and
+            (.parents | length) == 1 and .parents[0].sha == $base and
+            (.files | length) == 1 and .files[0].filename == "pnpm-lock.yaml" and
+            .files[0].status == "modified"' >/dev/null || exit 0
+          gh api "$repo/contents/pnpm-lock.yaml?ref=$HEAD_SHA" -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/candidate.yaml"
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
+          import { readFileSync } from 'node:fs'
+          import { isToolingPatch } from './.github/tooling-patch.mjs'
+          const base = readFileSync('pnpm-lock.yaml', 'utf8')
+          const candidate = readFileSync(process.env.RUNNER_TEMP + '/candidate.yaml', 'utf8')
+          console.log('eligible=' + isToolingPatch(base, candidate))
+          JS
+      - name: Wait for checks and enable GitHub auto-merge
+        if: steps.policy.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh pr checks "$PR" --watch --interval 20 || exit 0
+          gh pr merge "$PR" --auto --squash --match-head-commit "$HEAD_SHA"
