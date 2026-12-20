@@ -29,6 +29,7 @@ import { Progress } from '#/components/ui/progress'
 import { authClient } from '#/lib/auth-client'
 import { errorMessage } from '#/lib/error-message'
 import { signOut } from '#/lib/sign-out'
+import { cycleDateFormat } from '../../../shared/dashboard-dates'
 
 import type { GlassOptics } from '#/components/liquid-glass/glass-layer'
 
@@ -49,18 +50,19 @@ const SIDEBAR_NAV = [
   { to: '/app/settings', label: 'Settings', icon: Settings },
 ] as const
 
-const cycleDateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-})
-
 type ShellCycle = {
   startsAt: number
   endsAt: number
 }
 
-function CycleSummary({ cycle }: { cycle: ShellCycle }) {
-  const [now, setNow] = useState(Date.now)
+function CycleSummary({
+  cycle,
+  initialNow,
+}: {
+  cycle: ShellCycle
+  initialNow: number
+}) {
+  const [now, setNow] = useState(initialNow)
   const totalDays = Math.max(
     1,
     Math.ceil((cycle.endsAt + 1 - cycle.startsAt) / DAY_MS),
@@ -265,7 +267,13 @@ function SidebarUserMenu() {
  * Collapses to a labelled rail; Add stays its
  * first, largest item either way. The width slides: collapsing clips the
  * expanded content until the rail fades in, expanding reveals it. */
-export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
+export function AppSidebar({
+  cycle,
+  initialNow,
+}: {
+  cycle?: ShellCycle | null
+  initialNow: number
+}) {
   const collapsed = useSyncExternalStore(
     subscribeToSidebarState,
     sidebarCollapsed,
@@ -359,7 +367,13 @@ export function AppSidebar({ cycle }: { cycle?: ShellCycle | null }) {
             </nav>
 
             <div className="mt-auto flex w-full flex-col gap-2">
-              {cycle && <CycleSummary key={cycle.startsAt} cycle={cycle} />}
+              {cycle && (
+                <CycleSummary
+                  key={cycle.startsAt}
+                  cycle={cycle}
+                  initialNow={initialNow}
+                />
+              )}
               <SidebarUserMenu />
               <Button
                 type="button"

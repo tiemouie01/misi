@@ -43,6 +43,7 @@ export const Route = createFileRoute('/app')({
   beforeLoad: ({ context }) => {
     if (!context.isAuthenticated) throw redirect({ to: '/login' })
   },
+  loader: () => ({ now: Date.now() }),
   component: AppLayout,
 })
 
@@ -116,6 +117,7 @@ function AppLayout() {
   const navigate = useNavigate()
   const convexAuth = useConvexAuth()
   const { task } = Route.useSearch()
+  const { now } = Route.useLoaderData()
   const { data } = useSuspenseQuery(bootstrapQuery)
   const ensureDefaultCategories = useMutation(api.misi.ensureDefaultCategories)
   const requestedCategorySeed = useRef(false)
@@ -160,7 +162,7 @@ function AppLayout() {
           reposition sticky glass while scrolling. */}
       <div className="app-ground [--header-height:calc(env(safe-area-inset-top)+4rem)] [--sidebar-width:16.5rem] sidebar-narrow:[--sidebar-width:6rem]">
         <WaterWaves />
-        <AppSidebar cycle={data?.currentCycle} />
+        <AppSidebar cycle={data?.currentCycle} initialNow={now} />
         <div className="pt-(--header-height) transition-[padding-left] duration-200 ease-out motion-reduce:transition-none md:pt-0 md:pl-(--sidebar-width)">
           <AppMobileHeader />
           {setupError && categoryCount === 0 && (

@@ -7,6 +7,10 @@ import { toast } from 'sonner'
 
 import { api } from '../../../convex/_generated/api'
 import { cycleSpend } from '../../../shared/cycle-spend'
+import {
+  cycleDateFormat,
+  greetingDateFormat,
+} from '../../../shared/dashboard-dates'
 import { greeting } from '#/lib/greeting'
 import { AppProviders } from '#/components/app/app-providers'
 import { CurrencyToggle } from '#/components/app/currency-toggle'
@@ -46,18 +50,6 @@ const HOME_VIEWS = [
   { value: 'trends', label: 'Trends' },
 ]
 
-const shortDateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'Africa/Blantyre',
-})
-
-const greetingDateFormat = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-})
-
 type BootstrapData = NonNullable<FunctionReturnType<typeof api.misi.bootstrap>>
 type ReadyBootstrapData = Omit<BootstrapData, 'oneTapRecents'> & {
   settings: NonNullable<BootstrapData['settings']>
@@ -77,10 +69,6 @@ export const Route = createFileRoute('/app/')({
   },
   component: AppHome,
 })
-
-function shortDate(timestamp: number) {
-  return shortDateFormat.format(new Date(timestamp))
-}
 
 function LoadingState({ children }: { children: string }) {
   return (
@@ -309,7 +297,7 @@ function AppDashboard({
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0 wrap-anywhere">
           <p className="text-sm font-semibold text-lagoon-deep">
-            {greetingDateFormat.format(new Date(now))}
+            {greetingDateFormat.format(now)}
           </p>
           <h1 className="font-display mt-1 text-[1.65rem] leading-tight font-bold tracking-tight text-sea-ink sm:text-4xl">
             {greeting(hydrated ? new Date() : null, data.userName)}
@@ -325,7 +313,7 @@ function AppDashboard({
           totalSpent={totalSpent}
           perDay={perDay}
           daysRemaining={daysRemaining}
-          paydayLabel={shortDate(cycle.endsAt + 1)}
+          paydayLabel={cycleDateFormat.format(cycle.endsAt + 1)}
           spend={spend}
           pace={spendingPace({
             spendingLimit: cycle.spendingLimit,
