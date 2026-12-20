@@ -10,6 +10,8 @@ import {
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { AccountPicker } from '#/components/app/account-picker'
+import { ExpensePreferences } from '#/components/app/expense-preferences'
+import { ExpenseShortcuts } from '#/components/app/expense-shortcuts'
 import { CategoryPicker } from '#/components/app/category-picker'
 import { GlassLens } from '#/components/liquid-glass/glass-lens'
 import { Badge } from '#/components/ui/badge'
@@ -51,7 +53,10 @@ import {
   defaultClaimAction,
   describeMovementPreview,
 } from '../../../shared/claim'
-import { oneTapRecentKey } from '../../../shared/one-tap-recents'
+import {
+  ONE_TAP_RECENTS_LIMIT,
+  rankExpenseTemplates,
+} from '../../../shared/one-tap-recents'
 import {
   MAX_CALCULATOR_AMOUNT,
   appendCalculatorKey,
@@ -71,7 +76,19 @@ import type {
   RecentTransaction,
   TxnType,
 } from '#/lib/app-data'
+import type { Doc } from '../../../convex/_generated/dataModel'
+import {
+  contextualTemplates,
+  suggestionHeading,
+} from '../../../shared/quick-add-context'
+import { correctedTarget } from '../../../shared/expense-rules'
+import {
+  expenseTargetKey,
+  normalizeAlias,
+} from '../../../shared/expense-aliases'
+import type { ExpenseTarget } from '../../../shared/expense-aliases'
 import type { Category } from '#/lib/categories'
+import type { ExpenseTemplate } from '../../../shared/one-tap-recents'
 
 interface QuickAddIncomeSource {
   id: string
@@ -87,6 +104,10 @@ interface QuickAddSheetProps {
   debts?: Debt[]
   incomeSources?: QuickAddIncomeSource[]
   recents?: RecentTransaction[]
+  expenseRules?: Doc<'expenseRules'>[]
+  paydayDay?: number
+  expenseAliases?: Doc<'expenseAliases'>[]
+  expenseTemplates?: ExpenseTemplate[]
   /** Category keys ranked by recent use, most used first. */
   categoryUsage?: string[]
   defaultExpenseAccountId: string
@@ -312,6 +333,8 @@ function recentDisplayAmount(
   account: Account | undefined,
   usdRate: number,
 ): { amount: number; currency: Account['currency'] } {
+  if (recent.amountCurrency)
+    return { amount: recent.amount, currency: recent.amountCurrency }
   if (account?.currency === 'USD' && usdRate > 0) {
     try {
       return {
@@ -325,6 +348,8 @@ function recentDisplayAmount(
   return { amount: recent.amount, currency: 'MWK' }
 }
 
+type ExpenseChip = RecentTransaction | ExpenseTemplate
+
 function RecentChips({
   recents,
   categories,
@@ -332,11 +357,11 @@ function RecentChips({
   usdRate,
   onSelect,
 }: {
-  recents: RecentTransaction[]
+  recents: ExpenseChip[]
   categories: Category[]
   accounts: Account[]
   usdRate: number
-  onSelect: (recent: RecentTransaction) => void
+  onSelect: (recent: ExpenseChip) => void
 }) {
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
@@ -347,14 +372,16 @@ function RecentChips({
         const account = accounts.find(
           (candidate) => candidate.id === recent.accountId,
         )
-        const display = recentDisplayAmount(recent, account, usdRate)
-        const amount =
-          display.currency === 'USD'
-            ? formatUsd(display.amount)
-            : formatK(display.amount)
+        const display =
+          'amount' in recent
+            ? recentDisplayAmount(recent, account, usdRate)
+            : null
+        const detail = display
+          ? formatEnteredAmount(display.amount, display.currency)
+          : account?.name
         return (
           <Button
-            key={oneTapRecentKey(recent)}
+            key={expenseTargetKey(recent)}
             type="button"
             variant="ghost"
             className={cn(
@@ -365,7 +392,9 @@ function RecentChips({
           >
             <Icon className="size-4" style={{ color: category.color }} />
             <span className="truncate">{recent.payee}</span>
-            <span className="text-sea-ink-soft tabular-nums">{amount}</span>
+            <span className="truncate text-sea-ink-soft tabular-nums">
+              {detail}
+            </span>
           </Button>
         )
       })}
@@ -638,6 +667,10 @@ export function QuickAddSheet({
   debts = [],
   incomeSources = [],
   recents = [],
+  expenseTemplates,
+  expenseAliases,
+  expenseRules = [],
+  paydayDay,
   categoryUsage,
   defaultExpenseAccountId,
   defaultTransferFromAccountId,
@@ -721,6 +754,15 @@ export function QuickAddSheet({
       ? initial.sourceId
       : undefined
   const [sourceId, setSourceId] = useState(initialIncomeSourceId)
+  const [suggestion, setSuggestion] = useState<ExpenseTarget | null>(
+    initial.suggestedCategoryId && initial.payee && initial.accountId
+      ? {
+          categoryId: initial.suggestedCategoryId,
+          accountId: initial.accountId,
+          payee: initial.payee,
+        }
+      : null,
+  )
   const [payee, setPayee] = useState(() => {
     if (initial.payee) return initial.payee
     if (initial.mode !== 'income') return ''
@@ -789,7 +831,56 @@ export function QuickAddSheet({
   )
   // Income into an investment account adds no spendable cash to save from.
   const proposesSave = !fromAccount || isSpendableAccount(fromAccount)
-  const sheetRecents = visibleRecents(recents, categories)
+  const templatesEnabled = import.meta.env.VITE_QUICK_ADD_TEMPLATES !== 'false'
+  const shortcutsEnabled =
+    templatesEnabled &&
+    expenseAliases &&
+    expenseTemplates &&
+    (expenseAliases.length || expenseTemplates.length)
+  const canSuggest =
+    templatesEnabled &&
+    expenseTemplates !== undefined &&
+    mode === 'expense' &&
+    !isEditing &&
+    !isAutoSave
+  const useTemplates = canSuggest && digits !== ''
+  const contextual =
+    canSuggest &&
+    occurredAt &&
+    import.meta.env.VITE_QUICK_ADD_CONTEXT !== 'false'
+      ? contextualTemplates(expenseTemplates, occurredAt, paydayDay)
+      : null
+  const candidates: ExpenseChip[] = useTemplates
+    ? rankExpenseTemplates(
+        contextual ?? expenseTemplates,
+        amount,
+        amountCurrency,
+        accounts,
+      )
+    : contextual
+      ? contextual.map((template) => ({
+          payee: template.payee,
+          accountId: template.accountId,
+          categoryId: template.categoryId,
+          amount: template.amounts[0].amount,
+          amountCurrency: accounts.find((a) => a.id === template.accountId)
+            ?.currency,
+        }))
+      : visibleRecents(recents, categories)
+  const preferencesEnabled =
+    templatesEnabled && import.meta.env.VITE_QUICK_ADD_PREFERENCES !== 'false'
+  const rules = preferencesEnabled ? expenseRules : []
+  const sheetRecents: ExpenseChip[] = []
+  for (const candidate of candidates) {
+    const chip = correctedTarget(candidate, rules)
+    if (
+      !sheetRecents.some(
+        (item) => expenseTargetKey(item) === expenseTargetKey(chip),
+      )
+    )
+      sheetRecents.push(chip)
+    if (sheetRecents.length === ONE_TAP_RECENTS_LIMIT) break
+  }
   const selectedDebt = creatingNewDebt
     ? undefined
     : debts.find((debt) => debt.id === debtId)
@@ -964,6 +1055,13 @@ export function QuickAddSheet({
     onSave({
       transactionId: initial.transactionId,
       type: mode,
+      suggestedCategoryId:
+        mode === 'expense' &&
+        suggestion &&
+        suggestion.accountId === accountId &&
+        normalizeAlias(payee) === normalizeAlias(suggestion.payee)
+          ? suggestion.categoryId
+          : undefined,
       amount: amountMwk,
       categoryId: mode !== 'expense' ? undefined : categoryId,
       accountId: resolvedClaimAccountId,
@@ -1121,17 +1219,27 @@ export function QuickAddSheet({
   }
   const detailsOpen = isAutoSave || showDetails
 
-  function selectRecent(recent: RecentTransaction) {
-    const nextAccountId = resolveAccountId(recent.accountId)
-    const nextAccount = accounts.find((account) => account.id === nextAccountId)
-    const display = recentDisplayAmount(recent, nextAccount, conversionRate)
-    setDigits(amountToDigits(display.amount))
-    setCategoryId(recent.categoryId)
-    setAccountId(nextAccountId)
-    setPayee(recent.payee)
+  function applyTarget(target: ExpenseTarget) {
+    setSuggestion(preferencesEnabled ? target : null)
+    setCategoryId(target.categoryId)
+    setAccountId(resolveAccountId(target.accountId))
+    setPayee(target.payee)
+  }
+
+  function selectRecent(recent: ExpenseChip) {
+    if ('amount' in recent) {
+      const nextAccountId = resolveAccountId(recent.accountId)
+      const nextAccount = accounts.find(
+        (account) => account.id === nextAccountId,
+      )
+      const display = recentDisplayAmount(recent, nextAccount, conversionRate)
+      setDigits(amountToDigits(display.amount))
+    }
+    applyTarget(recent)
   }
 
   function switchMode(nextMode: TxnType) {
+    setSuggestion(null)
     const nextAccountId =
       nextMode === 'transfer'
         ? defaultTransferFromAccountId
@@ -1310,17 +1418,44 @@ export function QuickAddSheet({
           <div className="min-w-0">
             {!isAutoSave && mode === 'expense' && (
               <>
-                {!isEditing && sheetRecents.length > 0 && (
-                  <div className="mt-5 min-w-0">
-                    <p className="field-label mb-2">One-tap recents</p>
-                    <RecentChips
-                      recents={sheetRecents}
-                      categories={categories}
-                      accounts={accounts}
-                      usdRate={usdRate}
-                      onSelect={selectRecent}
-                    />
-                  </div>
+                {!isEditing &&
+                  (sheetRecents.length > 0 || Boolean(shortcutsEnabled)) && (
+                    <div className="mt-5 min-w-0">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="field-label">
+                          {contextual && !useTemplates
+                            ? suggestionHeading(occurredAt)
+                            : useTemplates
+                              ? 'Suggested expenses'
+                              : 'One-tap recents'}
+                        </p>
+                        {shortcutsEnabled ? (
+                          <ExpenseShortcuts
+                            aliases={expenseAliases}
+                            rules={rules}
+                            templates={expenseTemplates}
+                            accounts={accounts}
+                            categories={categories}
+                            currency={digits ? amountCurrency : undefined}
+                            onApply={applyTarget}
+                          />
+                        ) : null}
+                      </div>
+                      <RecentChips
+                        recents={sheetRecents}
+                        categories={categories}
+                        accounts={accounts}
+                        usdRate={usdRate}
+                        onSelect={selectRecent}
+                      />
+                    </div>
+                  )}
+                {!isEditing && rules.length > 0 && (
+                  <ExpensePreferences
+                    rules={rules}
+                    accounts={accounts}
+                    categories={categories}
+                  />
                 )}
                 <div className="mt-5 min-w-0">
                   <p className="field-label mb-2">Category</p>

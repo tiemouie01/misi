@@ -122,6 +122,7 @@ export function useQuickAddSheet({
     // logging feel sluggish. Close new transactions straight away and bring
     // the sheet back with the error if the save fails.
     const isNew = !payload.transactionId
+    if (isNew && !sheetOpenRef.current) return
     if (isNew) closeSheet()
     else setError(null)
     try {
@@ -165,6 +166,7 @@ export function useQuickAddSheet({
         toast.success('Transaction updated', { id: 'transaction-saved' })
       } else if (payload.type !== 'allocation') {
         await addTransaction({
+          suggestedCategoryId: payload.suggestedCategoryId,
           type: payload.type,
           amount: payload.amount,
           payee: payload.payee,

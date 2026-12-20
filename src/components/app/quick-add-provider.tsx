@@ -212,6 +212,10 @@ function ReadyQuickAddProvider({
           accounts={accounts}
           debts={debts}
           incomeSources={incomeSources}
+          paydayDay={settings.paydayDay}
+          expenseRules={data.expenseRules}
+          expenseAliases={data.expenseAliases}
+          expenseTemplates={data.expenseTemplates}
           recents={data.oneTapRecents}
           categoryUsage={data.categoryUsage}
           defaultExpenseAccountId={defaultExpenseAccountId}

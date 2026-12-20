@@ -4,6 +4,8 @@ import { test } from 'node:test'
 import {
   ONE_TAP_RECENTS_LIMIT,
   categoryUsageFromLogs,
+  expenseTemplatesFromLogs,
+  rankExpenseTemplates,
   oneTapRecentKey,
   oneTapRecentsFromLogs,
   sortByUsage,
@@ -244,5 +246,111 @@ test('sorts items by usage rank, keeping unused items in original order', () => 
   assert.deepEqual(
     sortByUsage(items, ['transport', 'gone', 'food']).map((item) => item.key),
     ['transport', 'food', 'rent', 'airtime', 'fun'],
+  )
+})
+
+const accounts = [
+  { id: 'airtel', currency: 'MWK', archived: false },
+  { id: 'cash', currency: 'MWK', archived: false },
+  { id: 'bank', currency: 'USD', archived: false },
+] as const
+const currencies = new Map(accounts.map((a) => [a.id, a.currency]))
+
+test('an exact fare outside the usual three wins only in its own currency', () => {
+  const logs = [
+    expense({ payee: 'Fare', amount: 1500, occurredAt: 1 }),
+    expense({ payee: 'Lunch', amount: 3000, occurredAt: 2 }),
+    expense({ payee: 'Fuel', amount: 50000, occurredAt: 3 }),
+    expense({ payee: 'Data', amount: 5000, occurredAt: 4 }),
+    expense({
+      payee: 'Hotel',
+      amount: 3000000,
+      fxRate: 2000,
+      accountId: 'bank',
+      occurredAt: 5,
+    }),
+    expense({
+      payee: 'Hotel',
+      amount: 2250000,
+      fxRate: 1500,
+      accountId: 'bank',
+      occurredAt: 6,
+    }),
+  ]
+  const templates = expenseTemplatesFromLogs(logs, currencies)
+  assert.deepEqual(
+    rankExpenseTemplates(templates, 1500, 'MWK', accounts).map((t) => t.payee),
+    ['Fare', 'Data', 'Fuel'],
+  )
+  const dollars = rankExpenseTemplates(templates, 1500, 'USD', accounts)
+  assert.deepEqual(
+    dollars.map((t) => t.payee),
+    ['Hotel'],
+  )
+  assert.deepEqual(dollars[0].amounts, [
+    { amount: 1500, count: 2, lastOccurredAt: 6 },
+  ])
+  assert.deepEqual(
+    oneTapRecentsFromLogs(logs).map((t) => t.payee),
+    ['Hotel', 'Data', 'Fuel'],
+  )
+})
+
+test('templates combine variable amounts but keep accounts and categories distinct', () => {
+  const templates = expenseTemplatesFromLogs(
+    [
+      expense({ payee: ' Fuel ', amount: 50000, occurredAt: 1 }),
+      expense({ payee: 'FUEL', amount: 40000, occurredAt: 2 }),
+      expense({
+        payee: 'Fuel',
+        amount: 25000,
+        accountId: 'cash',
+        occurredAt: 3,
+      }),
+      expense({
+        payee: 'Fuel',
+        amount: 35000,
+        categoryId: 'work',
+        occurredAt: 4,
+      }),
+    ],
+    currencies,
+  )
+  assert.equal(templates.length, 3)
+  assert.equal(templates[0].amounts.length, 2)
+  assert.equal(
+    rankExpenseTemplates(templates, 25000, 'MWK', accounts)[0].accountId,
+    'cash',
+  )
+  assert.equal(
+    rankExpenseTemplates(templates, 20000, 'MWK', accounts)[0].payee,
+    'FUEL',
+  )
+})
+
+test('templates exclude unusable rates, missing and archived accounts and ineligible history', () => {
+  const fare = expense({ payee: 'Fare', amount: 1500, occurredAt: 5 })
+  const templates = expenseTemplatesFromLogs(
+    [
+      fare,
+      { ...fare, accountId: 'bank' },
+      { ...fare, accountId: 'gone' },
+      { ...fare, occurredAt: 1 },
+      { ...fare, autoSave: true },
+      { ...fare, adjustment: true },
+    ],
+    currencies,
+    2,
+  )
+  assert.equal(templates.length, 1)
+  assert.equal(templates[0].amounts[0].count, 1)
+  assert.deepEqual(
+    rankExpenseTemplates(
+      templates,
+      1500,
+      'MWK',
+      accounts.map((a) => ({ ...a, archived: true })),
+    ),
+    [],
   )
 })
