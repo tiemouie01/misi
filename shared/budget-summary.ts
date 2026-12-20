@@ -22,6 +22,77 @@ function nonNegative(value: number | undefined) {
   return Number.isFinite(value) ? Math.max(0, value ?? 0) : 0
 }
 
+export interface SavingsRatePlan {
+  expectedAmount: number
+  savingsRate: number
+}
+
+export interface ResolvedSavingsTarget {
+  /** Effective savings target for the cycle. */
+  target: number
+  /** Percentage-based default computed from income plans. */
+  defaultTarget: number
+  /** True when the user explicitly overrode the percentage-based default. */
+  isCustom: boolean
+}
+
+/** Default savings target derived from each income plan's percentage rate. */
+export function defaultSavingsTargetFromPlans(
+  plans: readonly SavingsRatePlan[] | undefined,
+) {
+  return (plans ?? []).reduce(
+    (sum, plan) =>
+      sum + nonNegative(plan.expectedAmount) * nonNegative(plan.savingsRate),
+    0,
+  )
+}
+
+/**
+ * Resolves a cycle's effective savings target: an explicit custom target wins
+ * (including 0), otherwise it falls back to the percentage-based default.
+ */
+export function resolveSavingsTarget(input: {
+  customSavingsTarget?: number | null
+  incomePlans?: readonly SavingsRatePlan[]
+}): ResolvedSavingsTarget {
+  const defaultTarget = defaultSavingsTargetFromPlans(input.incomePlans)
+  const custom = input.customSavingsTarget
+  if (
+    custom !== undefined &&
+    custom !== null &&
+    Number.isFinite(custom) &&
+    custom >= 0
+  ) {
+    return {
+      target: custom,
+      defaultTarget,
+      isCustom: true,
+    }
+  }
+  return {
+    target: defaultTarget,
+    defaultTarget,
+    isCustom: false,
+  }
+}
+
+/**
+ * Carries forward an explicit custom savings target on cycle rollover, while
+ * leaving percentage-based cycles on their dynamic default (`undefined`).
+ */
+export function resolveRolloverSavingsTarget(
+  previousCustomSavingsTarget: number | undefined,
+) {
+  if (
+    previousCustomSavingsTarget !== undefined &&
+    Number.isFinite(previousCustomSavingsTarget) &&
+    previousCustomSavingsTarget >= 0
+  ) {
+    return previousCustomSavingsTarget
+  }
+  return undefined
+}
+
 /**
  * Splits a cycle's expected income across planned needs, wants, any unassigned
  * part of the spending limit, planned savings, and what is still free (or

@@ -4,6 +4,7 @@ import {
   seedCycleBudgetsFromPrevious,
   spentByCategory,
 } from '../../shared/budget-rollover'
+import { resolveRolloverSavingsTarget } from '../../shared/budget-summary'
 import {
   DEFAULT_PAYDAY_DAY,
   resolveCyclePeriod,
@@ -248,6 +249,9 @@ export async function ensureCycleForDate(
     settings?.paydayDay ?? DEFAULT_PAYDAY_DAY,
     previousCycle,
   )
+  const rolledSavingsTarget = resolveRolloverSavingsTarget(
+    previousCycle?.savingsTarget,
+  )
   const cycleId = await ctx.db.insert('cycles', {
     userId,
     ...period,
@@ -255,6 +259,9 @@ export async function ensureCycleForDate(
       ? Math.min(period.endsAt, nextCycle.startsAt - 1)
       : period.endsAt,
     spendingLimit: previousCycle?.spendingLimit ?? 0,
+    ...(rolledSavingsTarget !== undefined
+      ? { savingsTarget: rolledSavingsTarget }
+      : {}),
   })
 
   if (previousCycle) {

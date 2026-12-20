@@ -3,7 +3,10 @@ import { test } from 'node:test'
 
 import {
   computeBudgetAllocation,
+  defaultSavingsTargetFromPlans,
   evaluateCategoryBudget,
+  resolveRolloverSavingsTarget,
+  resolveSavingsTarget,
 } from './budget-summary.ts'
 
 test('allocation uses spending limit for unallocated and totals 100%', () => {
@@ -91,4 +94,75 @@ test('open cycle at 100% spent reports budget used up instead of moving fast', (
   })
   assert.equal(usedUp.status, 'watch')
   assert.equal(usedUp.forecastKind, 'used-up')
+})
+
+test('defaultSavingsTargetFromPlans sums each income plan by its savings rate', () => {
+  assert.equal(
+    defaultSavingsTargetFromPlans([
+      { expectedAmount: 1_850_000, savingsRate: 0.2 },
+      { expectedAmount: 150_000, savingsRate: 0.5 },
+      { expectedAmount: 300_000, savingsRate: 0.2 },
+    ]),
+    505_000,
+  )
+  assert.equal(defaultSavingsTargetFromPlans(undefined), 0)
+  assert.equal(
+    defaultSavingsTargetFromPlans([
+      { expectedAmount: -100, savingsRate: 0.5 },
+      { expectedAmount: 100_000, savingsRate: Number.NaN },
+    ]),
+    0,
+  )
+})
+
+test('resolveSavingsTarget defaults to percentages and honors custom overrides including zero', () => {
+  const plans = [
+    { expectedAmount: 1_000_000, savingsRate: 0.2 },
+    { expectedAmount: 200_000, savingsRate: 0.5 },
+  ]
+
+  assert.deepEqual(resolveSavingsTarget({ incomePlans: plans }), {
+    target: 300_000,
+    defaultTarget: 300_000,
+    isCustom: false,
+  })
+  assert.deepEqual(
+    resolveSavingsTarget({ customSavingsTarget: null, incomePlans: plans }),
+    {
+      target: 300_000,
+      defaultTarget: 300_000,
+      isCustom: false,
+    },
+  )
+  assert.deepEqual(
+    resolveSavingsTarget({ customSavingsTarget: 450_000, incomePlans: plans }),
+    {
+      target: 450_000,
+      defaultTarget: 300_000,
+      isCustom: true,
+    },
+  )
+  assert.deepEqual(
+    resolveSavingsTarget({ customSavingsTarget: 0, incomePlans: plans }),
+    {
+      target: 0,
+      defaultTarget: 300_000,
+      isCustom: true,
+    },
+  )
+  assert.deepEqual(
+    resolveSavingsTarget({ customSavingsTarget: -50, incomePlans: plans }),
+    {
+      target: 300_000,
+      defaultTarget: 300_000,
+      isCustom: false,
+    },
+  )
+})
+
+test('resolveRolloverSavingsTarget carries forward custom targets and keeps rate-based cycles dynamic', () => {
+  assert.equal(resolveRolloverSavingsTarget(undefined), undefined)
+  assert.equal(resolveRolloverSavingsTarget(500_000), 500_000)
+  assert.equal(resolveRolloverSavingsTarget(0), 0)
+  assert.equal(resolveRolloverSavingsTarget(-10), undefined)
 })
