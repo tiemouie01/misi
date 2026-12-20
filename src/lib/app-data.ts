@@ -153,6 +153,7 @@ export interface Debt {
 }
 
 export interface QuickAddInitial {
+  suggestedCategoryId?: string
   transactionId?: string
   mode: TxnType
   amount?: number
@@ -179,6 +180,7 @@ export interface QuickAddInitial {
 }
 
 export interface QuickAddPayload {
+  suggestedCategoryId?: string
   transactionId?: string
   type: TxnType
   amount: number

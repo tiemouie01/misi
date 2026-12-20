@@ -1,3 +1,8 @@
+import { normalizeAlias } from '../../shared/expense-aliases'
+import {
+  CORRECTIONS_REQUIRED,
+  nextCorrectionCount,
+} from '../../shared/expense-rules'
 import { ConvexError } from 'convex/values'
 import {
   assertDebtClaimMutable,
@@ -491,4 +496,60 @@ export async function applyTransactionBalanceTransition(
       balance: roundMoney(account.balance + change),
     })
   }
+}
+
+// Called in the posting transaction. A rejected or cancelled expense cannot
+// teach a preference, and preference changes never replay a balance impact.
+export async function recordExpenseCorrection(
+  ctx: MutationCtx,
+  userId: string,
+  expense: TransactionInput & { payee: string },
+  suggestedCategoryId: string,
+) {
+  const { accountId, categoryId, payee } = expense
+  const payeeKey = normalizeAlias(payee)
+  if (
+    expense.type !== 'expense' ||
+    !accountId ||
+    !categoryId ||
+    !payeeKey ||
+    payeeKey.length > 256
+  )
+    return
+  const existing = await ctx.db
+    .query('expenseRules')
+    .withIndex('by_user_and_target', (q) =>
+      q
+        .eq('userId', userId)
+        .eq('accountId', accountId)
+        .eq('payeeKey', payeeKey),
+    )
+    .unique()
+  if (existing?.active || existing?.count === CORRECTIONS_REQUIRED) return
+  const count = nextCorrectionCount(existing, suggestedCategoryId, categoryId)
+  if (!count) {
+    if (existing) await ctx.db.delete(existing._id)
+    return
+  }
+  const categories = await getCategories(ctx, userId)
+  if (
+    ![categoryId, suggestedCategoryId].every((key) =>
+      categories.some(
+        (c) => c.key === key && c.archivedAt === undefined && !c.isSystem,
+      ),
+    )
+  )
+    return
+  const row = {
+    userId,
+    payeeKey,
+    payee,
+    accountId,
+    suggestedCategoryId,
+    categoryId,
+    count,
+    active: false,
+  }
+  if (existing) await ctx.db.patch(existing._id, row)
+  else await ctx.db.insert('expenseRules', row)
 }

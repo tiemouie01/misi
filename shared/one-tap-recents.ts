@@ -1,7 +1,11 @@
+import { mwkToCurrency } from './fx.ts'
+import type { MoneyCurrency } from './fx.ts'
+
 export const ONE_TAP_RECENTS_LIMIT = 3
 export const ONE_TAP_RECENTS_WINDOW_MS = 90 * 86_400_000
 
 export type OneTapRecentLog = {
+  fxRate?: number
   type: string
   amount: number
   payee: string
@@ -13,6 +17,7 @@ export type OneTapRecentLog = {
 }
 
 export type OneTapRecent = {
+  amountCurrency?: MoneyCurrency
   payee: string
   amount: number
   categoryId: string
@@ -27,6 +32,7 @@ type AmountBucket = {
 }
 
 type RecentGroup = {
+  occurrences: number[]
   payee: string
   categoryId: string
   count: number
@@ -40,94 +46,158 @@ export function oneTapRecentKey(
   return `${normalizePayee(recent.payee)}\0${recent.amount}\0${recent.categoryId}`
 }
 
-export function oneTapRecentsFromLogs(
+type Usage = { count: number; lastOccurredAt: number }
+
+function byUsage(left: Usage, right: Usage) {
+  return right.count - left.count || right.lastOccurredAt - left.lastOccurredAt
+}
+
+// The original recents combine accounts. Templates keep each account separate
+// and compare amounts in its native currency at the time of the expense.
+function groupExpenses(
   logs: readonly OneTapRecentLog[],
-  options?: {
-    limit?: number
-    sinceOccurredAt?: number
-  },
-): OneTapRecent[] {
-  const limit = options?.limit ?? ONE_TAP_RECENTS_LIMIT
-  if (limit <= 0) return []
-
+  sinceOccurredAt?: number,
+  activeAccounts?: ReadonlyMap<string, MoneyCurrency>,
+) {
   const groups = new Map<string, RecentGroup>()
-
   for (const log of logs) {
-    if (!isEligibleRecentLog(log, options?.sinceOccurredAt)) continue
+    if (!isEligibleRecentLog(log, sinceOccurredAt)) continue
+    const accountId = log.accountId
+    if (!accountId) continue
+    let amount = log.amount
+    if (activeAccounts) {
+      const currency = activeAccounts.get(accountId)
+      if (!currency) continue
+      try {
+        amount = mwkToCurrency(amount, currency, log.fxRate)
+      } catch {
+        // Legacy USD rows without a usable historical rate cannot match.
+        continue
+      }
+      if (!Number.isFinite(amount) || amount <= 0) continue
+    }
 
     const payee = collapseWhitespace(log.payee)
     const categoryId = log.categoryId?.trim() ?? ''
-    const accountId = log.accountId
-    if (!accountId) continue
-
-    const key = `${normalizePayee(payee)}\0${categoryId}`
-    const existing = groups.get(key)
-    if (!existing) {
-      groups.set(key, {
+    const key = JSON.stringify([
+      normalizePayee(payee),
+      categoryId,
+      activeAccounts ? accountId : null,
+    ])
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        occurrences: [],
         payee,
         categoryId,
-        count: 1,
+        count: 0,
         lastOccurredAt: log.occurredAt,
-        amounts: new Map([
-          [
-            log.amount,
-            {
-              amount: log.amount,
-              count: 1,
-              lastOccurredAt: log.occurredAt,
-              accountId,
-            },
-          ],
-        ]),
-      })
-      continue
+        amounts: new Map(),
+      }
+      groups.set(key, group)
+    }
+    if (activeAccounts) group.occurrences.push(log.occurredAt)
+    group.count++
+    if (log.occurredAt >= group.lastOccurredAt) {
+      group.lastOccurredAt = log.occurredAt
+      group.payee = payee
     }
 
-    existing.count += 1
-    if (log.occurredAt >= existing.lastOccurredAt) {
-      existing.lastOccurredAt = log.occurredAt
-      existing.payee = payee
+    const bucket = group.amounts.get(amount) ?? {
+      amount,
+      count: 0,
+      lastOccurredAt: log.occurredAt,
+      accountId,
     }
-
-    const amountBucket = existing.amounts.get(log.amount)
-    if (!amountBucket) {
-      existing.amounts.set(log.amount, {
-        amount: log.amount,
-        count: 1,
-        lastOccurredAt: log.occurredAt,
-        accountId,
-      })
-      continue
+    bucket.count++
+    if (log.occurredAt >= bucket.lastOccurredAt) {
+      bucket.lastOccurredAt = log.occurredAt
+      bucket.accountId = accountId
     }
-
-    amountBucket.count += 1
-    if (log.occurredAt >= amountBucket.lastOccurredAt) {
-      amountBucket.lastOccurredAt = log.occurredAt
-      amountBucket.accountId = accountId
-    }
+    group.amounts.set(amount, bucket)
   }
+  return [...groups.values()].sort(byUsage)
+}
 
-  return [...groups.values()]
-    .sort((left, right) => {
-      if (right.count !== left.count) return right.count - left.count
-      return right.lastOccurredAt - left.lastOccurredAt
-    })
+export function oneTapRecentsFromLogs(
+  logs: readonly OneTapRecentLog[],
+  options?: { limit?: number; sinceOccurredAt?: number },
+): OneTapRecent[] {
+  const limit = options?.limit ?? ONE_TAP_RECENTS_LIMIT
+  if (limit <= 0) return []
+  return groupExpenses(logs, options?.sinceOccurredAt)
     .slice(0, limit)
-    .flatMap((group) => {
-      const usual = [...group.amounts.values()].sort((left, right) => {
-        if (right.count !== left.count) return right.count - left.count
-        return right.lastOccurredAt - left.lastOccurredAt
-      })[0]
-
-      return [
-        {
-          payee: group.payee,
-          amount: usual.amount,
-          categoryId: group.categoryId,
-          accountId: usual.accountId,
-        },
-      ]
+    .map(({ payee, categoryId, amounts }) => {
+      const usual = [...amounts.values()].sort(byUsage)[0]
+      return {
+        payee,
+        categoryId,
+        amount: usual.amount,
+        accountId: usual.accountId,
+      }
     })
+}
+
+export type ExpenseTemplate = Omit<
+  OneTapRecent,
+  'amount' | 'amountCurrency'
+> & {
+  occurrences?: number[]
+  amounts: Array<Usage & { amount: number }>
+}
+
+export function expenseTemplatesFromLogs(
+  logs: readonly OneTapRecentLog[],
+  activeAccounts: ReadonlyMap<string, MoneyCurrency>,
+  sinceOccurredAt?: number,
+): ExpenseTemplate[] {
+  return groupExpenses(logs, sinceOccurredAt, activeAccounts).map(
+    ({ payee, categoryId, amounts, occurrences }) => {
+      const buckets = [...amounts.values()].sort(byUsage)
+      return {
+        payee,
+        categoryId,
+        accountId: buckets[0].accountId,
+        occurrences,
+        amounts: buckets.map(({ amount, count, lastOccurredAt }) => ({
+          amount,
+          count,
+          lastOccurredAt,
+        })),
+      }
+    },
+  )
+}
+
+/** Exact matches come first. Stable ties retain overall frequency and recency. */
+export function rankExpenseTemplates(
+  templates: readonly ExpenseTemplate[],
+  amount: number,
+  currency: MoneyCurrency,
+  accounts: readonly {
+    id: string
+    currency: MoneyCurrency
+    archived: boolean
+  }[],
+) {
+  const eligible = new Set(
+    accounts
+      .filter((a) => !a.archived && a.currency === currency)
+      .map((a) => a.id),
+  )
+  return templates
+    .filter((t) => eligible.has(t.accountId))
+    .map((template) => ({
+      template,
+      match: template.amounts.find((bucket) => bucket.amount === amount),
+    }))
+    .sort((a, b) =>
+      a.match && b.match
+        ? byUsage(a.match, b.match)
+        : Number(Boolean(b.match)) - Number(Boolean(a.match)),
+    )
+    .slice(0, ONE_TAP_RECENTS_LIMIT)
+    .map(({ template }) => template)
 }
 
 /** Category keys ranked by how often expenses used them, then by recency. */

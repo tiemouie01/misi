@@ -13,6 +13,23 @@ export default defineSchema({
     isSystem: v.boolean(),
     archivedAt: v.optional(v.number()),
   }).index('by_user', ['userId']),
+  expenseRules: defineTable({
+    userId: v.string(),
+    payeeKey: v.string(),
+    payee: v.string(),
+    accountId: v.id('accounts'),
+    suggestedCategoryId: v.string(),
+    categoryId: v.string(),
+    count: v.number(),
+    active: v.boolean(),
+  }).index('by_user_and_target', ['userId', 'accountId', 'payeeKey']),
+  expenseAliases: defineTable({
+    userId: v.string(),
+    alias: v.string(),
+    payee: v.string(),
+    categoryId: v.string(),
+    accountId: v.id('accounts'),
+  }).index('by_user_and_alias', ['userId', 'alias']),
   accounts: defineTable({
     userId: v.string(),
     name: v.string(),

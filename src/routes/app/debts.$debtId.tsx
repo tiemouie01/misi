@@ -879,6 +879,10 @@ function DebtDetailPage() {
             savingsRate: source.savingsRate,
             isAnchor: source.isAnchor,
           }))}
+          paydayDay={data.settings.paydayDay}
+          expenseRules={data.expenseRules}
+          expenseAliases={data.expenseAliases}
+          expenseTemplates={data.expenseTemplates}
           recents={recents}
           defaultExpenseAccountId={defaultExpenseAccountId}
           defaultTransferFromAccountId={defaultExpenseAccountId}

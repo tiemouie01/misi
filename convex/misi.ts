@@ -23,6 +23,12 @@ import {
   summarizeDebtFlows,
 } from '../shared/claim'
 import { resolveCyclePeriod } from '../shared/cycle-period'
+import {
+  MAX_ALIAS_LENGTH,
+  expenseTargetKey,
+  normalizeAlias,
+} from '../shared/expense-aliases'
+import { CORRECTIONS_REQUIRED } from '../shared/expense-rules'
 import { currencyToMwk, roundMoney } from '../shared/fx'
 import {
   arrivedAmountForPlan,
@@ -33,6 +39,7 @@ import {
   ONE_TAP_RECENTS_LIMIT,
   ONE_TAP_RECENTS_WINDOW_MS,
   categoryUsageFromLogs,
+  expenseTemplatesFromLogs,
   oneTapRecentsFromLogs,
 } from '../shared/one-tap-recents'
 import { mutation, query } from './_generated/server'
@@ -95,6 +102,7 @@ import {
 } from './model/savings'
 import {
   applyTransactionBalanceTransition,
+  recordExpenseCorrection,
   assertHandledIncomeEdit,
   assertMutableUserTransaction,
   assertNoAutoSaveEvent,
@@ -184,6 +192,8 @@ async function loadBootstrapData(
     checkpoint,
     autoSaveEventDocs,
     recentLogDocs,
+    expenseAliases,
+    rules,
   ] = await Promise.all([
     getSettings(ctx, userId),
     ctx.db
@@ -214,6 +224,14 @@ async function loadBootstrapData(
           .eq('type', 'expense')
           .gte('occurredAt', Date.now() - ONE_TAP_RECENTS_WINDOW_MS),
       )
+      .collect(),
+    ctx.db
+      .query('expenseAliases')
+      .withIndex('by_user_and_alias', (q) => q.eq('userId', userId))
+      .collect(),
+    ctx.db
+      .query('expenseRules')
+      .withIndex('by_user_and_target', (q) => q.eq('userId', userId))
       .collect(),
   ])
 
@@ -265,9 +283,27 @@ async function loadBootstrapData(
         Number(!isRecurringIncomeSource(b)) || a.sortOrder - b.sortOrder,
   )
   transactions.sort((a, b) => b.occurredAt - a.occurredAt)
-  const oneTapRecents = oneTapRecentsFromLogs(recentLogDocs, {
+  const activeAccounts = new Map(
+    accounts
+      .filter((a) => a.archivedAt === undefined)
+      .map((a) => [a._id, a.currency]),
+  )
+  const activeCategories = new Set(
+    categories
+      .filter((c) => !c.isSystem && c.archivedAt === undefined)
+      .map((c) => c.key),
+  )
+  const eligibleLogs = recentLogDocs.filter(
+    (log) =>
+      log.accountId &&
+      activeAccounts.has(log.accountId) &&
+      log.categoryId &&
+      activeCategories.has(log.categoryId.trim()),
+  )
+  const sinceOccurredAt = Date.now() - ONE_TAP_RECENTS_WINDOW_MS
+  const oneTapRecents = oneTapRecentsFromLogs(eligibleLogs, {
     limit: ONE_TAP_RECENTS_LIMIT,
-    sinceOccurredAt: Date.now() - ONE_TAP_RECENTS_WINDOW_MS,
+    sinceOccurredAt,
   })
   const handledTransactionIds = new Set(
     autoSaveEventDocs.map((event) => event.transactionId),
@@ -344,6 +380,19 @@ async function loadBootstrapData(
     savingsBalance,
     pendingAutoSave,
     oneTapRecents,
+    expenseRules: rules.filter(
+      (rule) =>
+        rule.count === CORRECTIONS_REQUIRED &&
+        activeAccounts.has(rule.accountId) &&
+        activeCategories.has(rule.categoryId) &&
+        activeCategories.has(rule.suggestedCategoryId),
+    ),
+    expenseAliases,
+    expenseTemplates: expenseTemplatesFromLogs(
+      eligibleLogs,
+      activeAccounts,
+      sinceOccurredAt,
+    ),
     categoryUsage: categoryUsageFromLogs(recentLogDocs),
   }
 }
@@ -1268,6 +1317,7 @@ export const cycleSpending = query({
 export const addTransaction = mutation({
   args: {
     type: userTransactionType,
+    suggestedCategoryId: v.optional(v.string()),
     amount: v.number(),
     payee: v.string(),
     categoryId: v.optional(v.string()),
@@ -1357,6 +1407,13 @@ export const addTransaction = mutation({
     })
 
     await applyTransactionBalanceTransition(ctx, user._id, null, input)
+    if (args.suggestedCategoryId)
+      await recordExpenseCorrection(
+        ctx,
+        user._id,
+        args,
+        args.suggestedCategoryId,
+      )
 
     return transactionId
   },
@@ -2031,5 +2088,126 @@ export const absorbAdjustment = mutation({
     await ctx.db.patch(account._id, { balance: args.actual })
 
     return transactionId
+  },
+})
+
+async function requireExpenseAlias(
+  ctx: ReadCtx,
+  userId: string,
+  id: Id<'expenseAliases'>,
+) {
+  const existing = await ctx.db.get(id)
+  if (!existing || existing.userId !== userId)
+    throw new ConvexError('Shortcut not found')
+}
+
+export const saveExpenseAlias = mutation({
+  args: {
+    id: v.optional(v.id('expenseAliases')),
+    alias: v.string(),
+    accountId: v.id('accounts'),
+    categoryId: v.string(),
+    payee: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const { _id: userId } = await requireAuthUser(ctx)
+    if (args.id) await requireExpenseAlias(ctx, userId, args.id)
+    const alias = normalizeAlias(args.alias)
+    const payee = args.payee.trim().replace(/\s+/g, ' ')
+    if (
+      !alias ||
+      alias.length > MAX_ALIAS_LENGTH ||
+      !payee ||
+      payee.length > 256
+    ) {
+      throw new ConvexError('Enter a valid shortcut and payee')
+    }
+    const [account, categories, matches] = await Promise.all([
+      requireOwnedAccount(ctx, userId, args.accountId),
+      getCategories(ctx, userId),
+      ctx.db
+        .query('expenseAliases')
+        .withIndex('by_user_and_alias', (q) =>
+          q.eq('userId', userId).eq('alias', alias),
+        )
+        .collect(),
+    ])
+    const category = categories.find((c) => c.key === args.categoryId)
+    if (
+      account.archivedAt !== undefined ||
+      !category ||
+      category.archivedAt !== undefined ||
+      category.isSystem
+    ) {
+      throw new ConvexError('Choose an active expense template')
+    }
+    const target = {
+      userId,
+      alias,
+      payee,
+      categoryId: args.categoryId,
+      accountId: args.accountId,
+    }
+    if (
+      matches.some(
+        (row) =>
+          row._id !== args.id &&
+          expenseTargetKey(row) === expenseTargetKey(target),
+      )
+    ) {
+      throw new ConvexError('This shortcut already links to that expense')
+    }
+    if (args.id) {
+      await ctx.db.patch(args.id, target)
+      return args.id
+    }
+    return await ctx.db.insert('expenseAliases', target)
+  },
+})
+
+export const deleteExpenseAlias = mutation({
+  args: { id: v.id('expenseAliases') },
+  handler: async (ctx, { id }) => {
+    const user = await requireAuthUser(ctx)
+    await requireExpenseAlias(ctx, user._id, id)
+    await ctx.db.delete(id)
+  },
+})
+
+export const decideExpenseRule = mutation({
+  args: {
+    id: v.id('expenseRules'),
+    action: v.union(
+      v.literal('accept'),
+      v.literal('decline'),
+      v.literal('undo'),
+    ),
+  },
+  handler: async (ctx, { id, action }) => {
+    const user = await requireAuthUser(ctx)
+    const rule = await ctx.db.get(id)
+    if (
+      !rule ||
+      rule.userId !== user._id ||
+      rule.count !== CORRECTIONS_REQUIRED ||
+      rule.active !== (action === 'undo')
+    )
+      throw new ConvexError('This preference is no longer available')
+    if (action === 'accept') {
+      const account = await requireOwnedAccount(ctx, user._id, rule.accountId)
+      const categories = await getCategories(ctx, user._id)
+      if (
+        account.archivedAt !== undefined ||
+        ![rule.categoryId, rule.suggestedCategoryId].every((key) =>
+          categories.some(
+            (c) => c.key === key && !c.isSystem && c.archivedAt === undefined,
+          ),
+        )
+      )
+        throw new ConvexError('This expense template is no longer available')
+      await ctx.db.patch(id, { active: true })
+    } else {
+      await ctx.db.delete(id)
+    }
   },
 })

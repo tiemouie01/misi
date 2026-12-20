@@ -184,6 +184,10 @@ export function ReconcileTask() {
             savingsRate: source.savingsRate,
             isAnchor: source.isAnchor,
           }))}
+          paydayDay={data?.settings?.paydayDay}
+          expenseRules={data?.expenseRules}
+          expenseAliases={data?.expenseAliases}
+          expenseTemplates={data?.expenseTemplates}
           recents={data?.oneTapRecents ?? []}
           defaultExpenseAccountId={defaultExpenseAccountId}
           defaultTransferFromAccountId={defaultTransferFromAccountId}
