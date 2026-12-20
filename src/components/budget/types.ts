@@ -50,6 +50,8 @@ export interface BudgetCycle {
   investmentIncome?: number
   actualSavings?: number
   actualSpending?: number
+  /** Custom savings target override for this cycle; omitted uses income source rates. */
+  customSavingsTarget?: number
   isClosed?: boolean
   spendingLimit: number
   categories: readonly BudgetCategoryPlan[]
@@ -74,6 +76,8 @@ export interface BudgetHistoryRow {
 export interface BudgetPlanUpdate {
   cycleId: string
   spendingLimit: number
+  /** Custom savings target in kwacha, or null to use income source percentages. */
+  savingsTarget?: number | null
   categoryPlans: readonly BudgetCategoryPlanUpdate[]
   incomePlans?: readonly BudgetIncomePlanUpdate[]
 }

@@ -15,7 +15,7 @@ import {
   TrendingUp,
   WalletCards,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { CurrencyToggle } from '#/components/app/currency-toggle'
 import { GlassTile } from '#/components/app/home-glass'
@@ -42,6 +42,7 @@ import {
   SelectValue,
 } from '#/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { cn } from '#/lib/utils'
 import {
   hasPreviousSpend,
@@ -51,6 +52,7 @@ import {
 import {
   computeBudgetAllocation,
   evaluateCategoryBudget,
+  resolveSavingsTarget,
 } from '../../../shared/budget-summary'
 import { roundMoney } from '../../../shared/fx'
 import { incomeSourceStatus } from '../../../shared/income'
@@ -72,8 +74,12 @@ import type {
   BudgetTab,
 } from './types'
 
+type SavingsTargetMode = 'rates' | 'custom'
+
 interface BudgetDraft {
   spendingLimit: string
+  savingsTargetMode: SavingsTargetMode
+  savingsTarget: string
   categoryPlans: Record<string, string>
 }
 
@@ -145,15 +151,11 @@ function groupTotal(
   )
 }
 
-function plannedSavingsTotal(
-  incomeSources: readonly BudgetIncomeSourcePlan[] | undefined,
-) {
-  return (incomeSources ?? []).reduce(
-    (total, source) =>
-      total +
-      positiveAmount(source.expectedAmount) * Math.max(0, source.savingsRate),
-    0,
-  )
+function cycleSavingsTarget(cycle: BudgetCycle) {
+  return resolveSavingsTarget({
+    customSavingsTarget: cycle.customSavingsTarget,
+    incomePlans: cycle.incomeSources,
+  })
 }
 
 function editableCategories(cycle: BudgetCycle) {
@@ -199,8 +201,12 @@ function applyPreviousSpend(
   }
 }
 
-function createDraft(cycle: BudgetCycle): BudgetDraft {
+function createDraft(
+  cycle: BudgetCycle,
+  options?: { savingsMode?: SavingsTargetMode },
+): BudgetDraft {
   const categories = editableCategories(cycle)
+  const savings = cycleSavingsTarget(cycle)
   const categoryPlans = Object.fromEntries(
     categories.map((category) => [
       category.id,
@@ -214,6 +220,9 @@ function createDraft(cycle: BudgetCycle): BudgetDraft {
         categories.map((category) => category.planned),
       ),
     ),
+    savingsTargetMode:
+      options?.savingsMode ?? (savings.isCustom ? 'custom' : 'rates'),
+    savingsTarget: String(Math.max(0, Math.round(savings.target))),
     categoryPlans,
   }
 }
@@ -221,6 +230,12 @@ function createDraft(cycle: BudgetCycle): BudgetDraft {
 function parseAmount(value: string) {
   const amount = Number(value)
   return Number.isFinite(amount) && amount >= 0 ? amount : 0
+}
+
+function parseStrictAmount(value: string): number | null {
+  if (value.trim() === '') return null
+  const amount = Number(value)
+  return Number.isFinite(amount) && amount >= 0 ? amount : null
 }
 
 function getCategoryInsight(
@@ -373,13 +388,15 @@ function BudgetHero({
 
 function StatTile({
   label,
+  badge,
   value,
   detail,
   warn,
 }: {
   label: string
+  badge?: ReactNode
   value: string
-  detail: string
+  detail: ReactNode
   warn?: boolean
 }) {
   return (
@@ -392,6 +409,7 @@ function StatTile({
           />
         )}
         {label}
+        {badge}
       </h2>
       <p
         className={cn(
@@ -443,7 +461,7 @@ function AllocationCard({
 }) {
   const needs = groupTotal(cycle.categories, 'needs')
   const wants = groupTotal(cycle.categories, 'wants')
-  const savings = plannedSavingsTotal(cycle.incomeSources)
+  const { target: savings } = cycleSavingsTarget(cycle)
   const spendingLimit = positiveAmount(cycle.spendingLimit)
   const allocation = computeBudgetAllocation({
     expectedIncome: cycle.expectedIncome,
@@ -571,7 +589,7 @@ export function BudgetTrends({
 }) {
   const needs = groupTotal(cycle.categories, 'needs')
   const wants = groupTotal(cycle.categories, 'wants')
-  const savings = plannedSavingsTotal(cycle.incomeSources)
+  const { target: savings } = cycleSavingsTarget(cycle)
   const unassignedSpending = Math.max(
     0,
     positiveAmount(cycle.spendingLimit) - needs - wants,
@@ -1281,6 +1299,7 @@ function BudgetEditDialog({
   showCurrencyNote = false,
   open,
   draft,
+  focusSavingsOnOpen = false,
   onOpenChange,
   onDraftChange,
   onManageIncomeSources,
@@ -1291,6 +1310,7 @@ function BudgetEditDialog({
   showCurrencyNote?: boolean
   open: boolean
   draft: BudgetDraft | undefined
+  focusSavingsOnOpen?: boolean
   onOpenChange: (open: boolean) => void
   onDraftChange: (draft: BudgetDraft) => void
   onManageIncomeSources?: () => void
@@ -1298,17 +1318,41 @@ function BudgetEditDialog({
 }) {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const savingsInputRef = useRef<HTMLInputElement>(null)
   const categories = editableCategories(cycle)
+  const savingsPlan = cycleSavingsTarget(cycle)
 
   if (!draft) return null
 
+  const draftSavingsAmount = parseStrictAmount(draft.savingsTarget)
+
   const handleAmountChange =
     (field: 'spendingLimit') => (event: ChangeEvent<HTMLInputElement>) => {
+      setSaveError(null)
       onDraftChange({ ...draft, [field]: event.target.value })
     }
 
+  const handleSavingsModeChange = (value: string) => {
+    if (value !== 'rates' && value !== 'custom') return
+    setSaveError(null)
+    onDraftChange({
+      ...draft,
+      savingsTargetMode: value,
+      savingsTarget:
+        value === 'custom' && draft.savingsTarget.trim() === ''
+          ? String(Math.max(0, Math.round(savingsPlan.defaultTarget)))
+          : draft.savingsTarget,
+    })
+  }
+
+  const handleSavingsTargetChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setSaveError(null)
+    onDraftChange({ ...draft, savingsTarget: event.target.value })
+  }
+
   const handleCategoryChange =
     (id: string) => (event: ChangeEvent<HTMLInputElement>) => {
+      setSaveError(null)
       onDraftChange({
         ...draft,
         categoryPlans: { ...draft.categoryPlans, [id]: event.target.value },
@@ -1318,6 +1362,15 @@ function BudgetEditDialog({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const spendingLimit = parseAmount(draft.spendingLimit)
+    let savingsTarget: number | null = null
+    if (draft.savingsTargetMode === 'custom') {
+      const customTarget = parseStrictAmount(draft.savingsTarget)
+      if (customTarget === null) {
+        setSaveError('Enter a savings target of 0 or more.')
+        return
+      }
+      savingsTarget = customTarget
+    }
     const categoryPlans = categories.map((category) => ({
       categoryId: category.id,
       plannedAmount: parseAmount(draft.categoryPlans[category.id] ?? ''),
@@ -1336,6 +1389,7 @@ function BudgetEditDialog({
     const update = {
       cycleId: cycle.id,
       spendingLimit,
+      savingsTarget,
       categoryPlans,
     } satisfies BudgetPlanUpdate
 
@@ -1367,14 +1421,21 @@ function BudgetEditDialog({
         className="max-h-[min(90vh,760px)]"
         // Keeps the pinned header under the close button.
         bodyClassName="isolate scroll-py-24"
+        onOpenAutoFocus={(event) => {
+          if (!focusSavingsOnOpen || !savingsInputRef.current) return
+          if (window.matchMedia('(pointer: coarse)').matches) return
+          event.preventDefault()
+          savingsInputRef.current.focus()
+          savingsInputRef.current.select()
+        }}
       >
         <DialogHeader className="sticky -top-(--dialog-p) z-10 -mx-(--dialog-p) -mt-(--dialog-p) border-b border-(--line) bg-(--pane-solid)/90 pt-4 pr-16 pb-3 pl-(--dialog-p) backdrop-blur-xl">
           <p className="field-label">{cycle.label}</p>
           <DialogTitle>Edit cycle plan</DialogTitle>
         </DialogHeader>
         <DialogDescription>
-          Adjust your limit and category amounts. Each new cycle starts with
-          what you spent in the previous one.
+          Adjust your limit, savings target, and category amounts. Each new
+          cycle starts with what you spent in the previous one.
           {showCurrencyNote ? ' Plans are edited and saved in kwacha (K).' : ''}
         </DialogDescription>
         <form className="space-y-6" onSubmit={handleSubmit}>
@@ -1390,7 +1451,7 @@ function BudgetEditDialog({
                 Keep savings separate from the spending limit.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-3">
               <Label
                 htmlFor="budget-spending-limit"
                 className="flex flex-col items-stretch gap-1.5 font-normal normal-case tracking-normal select-text"
@@ -1417,19 +1478,74 @@ function BudgetEditDialog({
                   </span>
                 ) : null}
               </Label>
-              <div className={cn(TRAY, 'rounded-2xl px-3.5 py-3')}>
-                <p className="text-xs font-bold text-sea-ink-soft">
-                  Savings target
-                </p>
-                <p className="mt-1 text-lg font-bold text-palm tabular-nums">
-                  {formatBudgetMoney(
-                    plannedSavingsTotal(cycle.incomeSources),
-                    currency,
-                  )}
-                </p>
-                <p className="mt-0.5 text-xs text-sea-ink-soft">
-                  Based on the savings rate for each income source
-                </p>
+              <div className={cn(TRAY, 'space-y-3 rounded-2xl p-3.5')}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-sea-ink-soft">
+                    Savings target
+                  </span>
+                  <ToggleGroup
+                    type="single"
+                    size="sm"
+                    value={draft.savingsTargetMode}
+                    aria-label="Savings target mode"
+                    onValueChange={handleSavingsModeChange}
+                  >
+                    <ToggleGroupItem value="rates">From rates</ToggleGroupItem>
+                    <ToggleGroupItem value="custom">Custom</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+                {draft.savingsTargetMode === 'custom' ? (
+                  <Label
+                    htmlFor="budget-savings-target"
+                    className="flex flex-col items-stretch gap-1.5 font-normal normal-case tracking-normal select-text"
+                  >
+                    <span className="sr-only">
+                      Custom savings target ({currency})
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-sea-ink-soft">
+                        {currency}
+                      </span>
+                      <Input
+                        ref={savingsInputRef}
+                        id="budget-savings-target"
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputMode="numeric"
+                        value={draft.savingsTarget}
+                        onChange={handleSavingsTargetChange}
+                        aria-invalid={
+                          draftSavingsAmount === null ? true : undefined
+                        }
+                        aria-describedby="budget-savings-target-hint"
+                      />
+                    </div>
+                    <span
+                      id="budget-savings-target-hint"
+                      className="text-xs text-sea-ink-soft"
+                    >
+                      {savingsPlan.defaultTarget > 0
+                        ? `Your income rates default to ${formatBudgetMoney(savingsPlan.defaultTarget, currency)}.`
+                        : 'Set a custom savings goal for this cycle.'}
+                      {cycle.expectedIncome > 0 && draftSavingsAmount !== null
+                        ? ` ${formatBudgetPercent((draftSavingsAmount / cycle.expectedIncome) * 100)} of expected income.`
+                        : ''}
+                    </span>
+                  </Label>
+                ) : (
+                  <div>
+                    <p className="text-lg font-bold text-palm tabular-nums">
+                      {formatBudgetMoney(savingsPlan.defaultTarget, currency)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-sea-ink-soft">
+                      Based on the savings rate for each income source
+                      {cycle.expectedIncome > 0
+                        ? ` (${formatBudgetPercent((savingsPlan.defaultTarget / cycle.expectedIncome) * 100)} of expected income)`
+                        : ''}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -1669,6 +1785,7 @@ export function BudgetPage({
     cycles.find((cycle) => cycle.id === currentCycleId) ?? cycles.at(0)
   const [activeTab, setActiveTab] = useState<BudgetTab>(defaultTab)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [focusSavingsInput, setFocusSavingsInput] = useState(false)
   const [draft, setDraft] = useState<BudgetDraft | undefined>()
   const [oneOffDialog, setOneOffDialog] = useState<{
     open: boolean
@@ -1690,7 +1807,8 @@ export function BudgetPage({
   const openCategory = selectedCycle.categories.find(
     (category) => category.id === openCategoryId,
   )
-  const plannedSavings = plannedSavingsTotal(selectedCycle.incomeSources)
+  const savingsPlan = cycleSavingsTarget(selectedCycle)
+  const plannedSavings = savingsPlan.target
   const actualSavings = Number.isFinite(selectedCycle.actualSavings)
     ? (selectedCycle.actualSavings ?? 0)
     : 0
@@ -1712,6 +1830,14 @@ export function BudgetPage({
   const openEdit = () => {
     if (selectedCycle.isClosed) return
     setDraft(createDraft(selectedCycle))
+    setFocusSavingsInput(false)
+    setDialogOpen(true)
+  }
+
+  const openSavingsEdit = () => {
+    if (selectedCycle.isClosed) return
+    setDraft(createDraft(selectedCycle, { savingsMode: 'custom' }))
+    setFocusSavingsInput(true)
     setDialogOpen(true)
   }
 
@@ -1727,6 +1853,7 @@ export function BudgetPage({
   const handleSavePlan = async (update: BudgetPlanUpdate) => {
     await onSavePlan?.(update)
     setDialogOpen(false)
+    setFocusSavingsInput(false)
   }
 
   return (
@@ -1789,13 +1916,34 @@ export function BudgetPage({
           />
           <StatTile
             label="To save"
+            badge={
+              savingsPlan.isCustom ? (
+                <Badge variant="secondary">Custom</Badge>
+              ) : undefined
+            }
             value={money(plannedSavings)}
             detail={
-              actualSavings > 0
-                ? `${money(actualSavings)} saved so far`
-                : actualSavings < 0
-                  ? `${money(Math.abs(actualSavings))} taken from savings`
-                  : 'Your savings goal this cycle'
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span>
+                  {actualSavings > 0
+                    ? `${money(actualSavings)} saved so far`
+                    : actualSavings < 0
+                      ? `${money(Math.abs(actualSavings))} taken from savings`
+                      : savingsPlan.isCustom
+                        ? 'Custom goal this cycle'
+                        : 'From your income rates'}
+                </span>
+                {!selectedCycle.isClosed && onSavePlan ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto px-0 py-0 text-[0.8rem] font-bold sm:text-sm"
+                    onClick={openSavingsEdit}
+                  >
+                    {savingsPlan.isCustom ? 'Edit target' : 'Set target'}
+                  </Button>
+                ) : null}
+              </span>
             }
           />
           <StatTile
@@ -1889,7 +2037,11 @@ export function BudgetPage({
         showCurrencyNote={Boolean(formatMoney)}
         open={dialogOpen}
         draft={draft}
-        onOpenChange={setDialogOpen}
+        focusSavingsOnOpen={focusSavingsInput}
+        onOpenChange={(nextOpen) => {
+          setDialogOpen(nextOpen)
+          if (!nextOpen) setFocusSavingsInput(false)
+        }}
         onDraftChange={setDraft}
         onManageIncomeSources={onManageIncomeSources}
         onSave={handleSavePlan}

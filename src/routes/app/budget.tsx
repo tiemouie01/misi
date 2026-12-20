@@ -135,6 +135,7 @@ function BudgetRoute() {
       await saveCyclePlan({
         cycleId: update.cycleId as Id<'cycles'>,
         spendingLimit: update.spendingLimit,
+        savingsTarget: update.savingsTarget,
         categoryPlans: [...update.categoryPlans],
         incomePlans: update.incomePlans?.map((plan) => ({
           sourceId: plan.sourceId as Id<'incomeSources'>,

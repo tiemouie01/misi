@@ -61,6 +61,7 @@ export function toBudgetCycles(
       investmentIncome: view.investmentIncome,
       actualSavings: view.actualSavings,
       actualSpending: view.actualSpending,
+      customSavingsTarget: view.customSavingsTarget,
       isClosed: view.cycle.endsAt < now,
       spendingLimit: view.spendingLimit,
       previousActualSpending: view.previousActualSpending,

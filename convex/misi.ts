@@ -11,6 +11,7 @@ import {
   spentByCategory,
   totalBudgetSpending,
 } from '../shared/budget-rollover'
+import { resolveSavingsTarget } from '../shared/budget-summary'
 import {
   assertDebtOpeningBalanceMutable,
   computeRunningHistory,
@@ -879,6 +880,7 @@ export const saveCyclePlan = mutation({
   args: {
     cycleId: v.id('cycles'),
     spendingLimit: v.number(),
+    savingsTarget: v.optional(v.union(v.number(), v.null())),
     categoryPlans: v.array(
       v.object({
         categoryId: v.string(),
@@ -905,6 +907,9 @@ export const saveCyclePlan = mutation({
       )
     }
     assertNonnegativeFinite(args.spendingLimit, 'Spending limit')
+    if (typeof args.savingsTarget === 'number') {
+      assertNonnegativeFinite(args.savingsTarget, 'Savings target')
+    }
     await validateCategoryPlans(ctx, user._id, args.categoryPlans)
     assertCategoryPlansFitLimit(args.categoryPlans, args.spendingLimit)
     if (args.incomePlans !== undefined) {
@@ -928,7 +933,16 @@ export const saveCyclePlan = mutation({
         plannedAmount: plan.plannedAmount,
       })
     }
-    await ctx.db.patch(cycle._id, { spendingLimit: args.spendingLimit })
+    const cyclePatch: {
+      spendingLimit: number
+      savingsTarget?: number
+    } = { spendingLimit: args.spendingLimit }
+    if (args.savingsTarget === null) {
+      cyclePatch.savingsTarget = undefined
+    } else if (args.savingsTarget !== undefined) {
+      cyclePatch.savingsTarget = args.savingsTarget
+    }
+    await ctx.db.patch(cycle._id, cyclePatch)
 
     if (args.incomePlans !== undefined) {
       const markedArrivedAt = await deleteRecurringCyclePlans(
@@ -966,6 +980,12 @@ export const saveCyclePlan = mutation({
     return {
       cycleId: cycle._id,
       spendingLimit: args.spendingLimit,
+      savingsTarget:
+        args.savingsTarget === null
+          ? undefined
+          : args.savingsTarget !== undefined
+            ? args.savingsTarget
+            : cycle.savingsTarget,
       categoryPlanCount: args.categoryPlans.length,
       incomePlanCount:
         args.incomePlans?.length ??
@@ -1138,10 +1158,14 @@ export const budgetOverview = query({
           }
           return sum
         }, 0)
-        const savingsTarget = incomePlanRows.reduce(
-          (sum, plan) => sum + plan.expectedAmount * plan.savingsRate,
-          0,
-        )
+        const {
+          target: savingsTarget,
+          defaultTarget: defaultSavingsTarget,
+          isCustom: hasCustomSavingsTarget,
+        } = resolveSavingsTarget({
+          customSavingsTarget: cycle.savingsTarget,
+          incomePlans: incomePlanRows,
+        })
 
         return {
           cycle,
@@ -1157,6 +1181,9 @@ export const budgetOverview = query({
           actualSpending,
           actualSavings,
           savingsTarget,
+          defaultSavingsTarget,
+          customSavingsTarget: cycle.savingsTarget,
+          hasCustomSavingsTarget,
           savingsVariance: actualSavings - savingsTarget,
           spendingVariance: cycle.spendingLimit - actualSpending,
           remainingAmount: cycle.spendingLimit - actualSpending,

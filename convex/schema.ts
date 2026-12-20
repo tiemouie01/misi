@@ -34,6 +34,8 @@ export default defineSchema({
     startsAt: v.number(),
     endsAt: v.number(),
     spendingLimit: v.number(),
+    /** Optional custom savings target; omitted cycles use income plan rates. */
+    savingsTarget: v.optional(v.number()),
   })
     .index('by_user', ['userId'])
     .index('by_user_and_start', ['userId', 'startsAt']),
