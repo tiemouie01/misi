@@ -9,6 +9,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import type { Account, QuickAddInitial, QuickAddPayload } from '#/lib/app-data'
 import { errorMessage } from '#/lib/error-message'
 
+export const transactionLogged = 'misi:transaction-logged'
+
 interface QuickAddSheetOptions {
   accounts: Account[]
   incomePlans: { sourceId: string; sourceName: string; savingsRate: number }[]
@@ -183,6 +185,9 @@ export function useQuickAddSheet({
           fromSavings: payload.fromSavings,
           occurredAt: payload.occurredAt,
         })
+        window.dispatchEvent(
+          new CustomEvent(transactionLogged, { detail: payload.type }),
+        )
         toast.success('Transaction logged', { id: 'transaction-saved' })
       } else {
         throw new Error(

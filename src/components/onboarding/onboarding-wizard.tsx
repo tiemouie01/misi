@@ -1,3 +1,4 @@
+import { MisiWaveLive } from '#/components/mascot/misi-wave-live'
 import { useMutation } from 'convex/react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -283,13 +284,25 @@ export function OnboardingWizard({
           value={((stepIndex + 1) / ONBOARDING_STEPS.length) * 100}
           aria-label="Setup progress"
         />
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="font-display mt-6 text-3xl leading-tight font-bold tracking-tight text-balance text-sea-ink outline-none sm:mt-8 sm:text-4xl"
-        >
-          {STEP_TITLES[step]}
-        </h1>
+        <div className="mt-6 flex items-center justify-between gap-3 sm:mt-8">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-display text-3xl leading-tight font-bold tracking-tight text-balance text-sea-ink outline-none sm:text-4xl"
+          >
+            {STEP_TITLES[step]}
+          </h1>
+          <MisiWaveLive
+            className={
+              isFirst || isLast
+                ? 'shrink-0 lg:[--wave-width:96px]'
+                : 'shrink-0 lg:[--wave-width:68px]'
+            }
+            size={isFirst || isLast ? 80 : 56}
+            mood={isLast ? 'proud' : isFirst ? 'idle' : 'boing'}
+            moodKey={stepIndex}
+          />
+        </div>
         <p className="mt-2 text-base leading-relaxed text-pretty text-sea-ink-soft">
           {STEP_INTROS[step]}
         </p>
