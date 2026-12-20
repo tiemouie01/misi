@@ -15,6 +15,17 @@ Only use synthetic financial data in examples, tests and screenshots.
    This allows the owner to offer commercial licenses alongside the AGPL.
    Issue reports and ordinary discussion do not require a CLA.
 
+## Documenting feature changes
+
+Review the [documentation index](docs/README.md) when preparing a pull request.
+Include applicable updates alongside the code.
+
+- [ ] Explain changed behavior in the user guide. Use synthetic screenshots for flows that benefit from them.
+- [ ] Update the technical reference, privacy explanation and verification steps when data handling, controls or defaults change.
+- [ ] Record significant trade-offs in a decision record and keep the product specification consistent with shipped behavior.
+- [ ] Add a user-facing entry under [Unreleased](CHANGELOG.md#unreleased) for notable changes. At release, move it under the deployment date and link the pull request.
+- [ ] Check relative links, images and diagrams in rendered Markdown. Record test results and known limits in the pull request.
+
 ## Maintainer review
 
 Before merging, check the diff, CI results, authorship, licenses and each
