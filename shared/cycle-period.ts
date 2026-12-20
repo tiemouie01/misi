@@ -7,7 +7,7 @@ export const DEFAULT_PAYDAY_DAY = 20
 /** A cycle bridging a payday change is never shorter than this. */
 export const MIN_TRANSITION_CYCLE_DAYS = 14
 
-const BLANTYRE_UTC_OFFSET_MS = 2 * 60 * 60 * 1000
+export const BLANTYRE_UTC_OFFSET_MS = 2 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const monthLabels = [
