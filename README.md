@@ -3,6 +3,15 @@
 Misi is a cycle-based personal finance app built with TanStack Start, Convex,
 and Better Auth.
 
+## Documentation
+
+[Use Intelligent Quick Add](docs/guides/intelligent-quick-add.md) to repeat
+expenses, save shortcuts and manage category suggestions. Read
+[how Quick Add uses your data](docs/guides/quick-add-privacy.md) or browse the
+[documentation index](docs/README.md) for architecture, configuration and tests.
+
+See the [changelog](CHANGELOG.md) for released changes.
+
 ## License and source
 
 Copyright © 2026 Timothy Miamba and Misi contributors.
