@@ -87,6 +87,20 @@ The sheet applies accepted category preferences and removes duplicate targets
 by normalized payee, category and account. Collisions can leave fewer than three
 chips. Shortcuts use the same category override.
 
+### Typed entries
+
+The text box fills the same form without a request.
+[`parseTextEntry`](../../shared/text-entry.ts) reads the sentence against the
+loaded accounts, categories, shortcuts, templates, preferences, income sources
+and debts. It returns a [`TransactionDraft`](../../shared/transaction-draft.ts)
+whose `unresolved` fields the sheet leaves empty and marks. Saving stays
+blocked until the user settles them, then follows the path below.
+
+The sheet keeps the typed amount with its currency. An account in another
+currency withholds the digits instead of reading or converting them. Amounts
+entered on the keypad still convert when the account changes.
+See the [parsing rules](../reference/quick-add-preferences.md#typed-entries).
+
 ### 3. Save and learn
 
 [`useQuickAddSheet`](../../src/lib/use-quick-add-sheet.ts) closes a new entry
