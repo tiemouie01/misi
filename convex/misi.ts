@@ -106,6 +106,8 @@ import {
   assertHandledIncomeEdit,
   assertMutableUserTransaction,
   assertNoAutoSaveEvent,
+  findPostedTransaction,
+  recordPostedRequest,
   requireOwnedIncomeTransaction,
   requireOwnedTransaction,
   resolveEnvelopeFields,
@@ -1316,6 +1318,8 @@ export const cycleSpending = query({
 
 export const addTransaction = mutation({
   args: {
+    /** Identifies one intended entry. Replaying it returns the first save. */
+    requestId: v.optional(v.string()),
     type: userTransactionType,
     suggestedCategoryId: v.optional(v.string()),
     amount: v.number(),
@@ -1337,6 +1341,15 @@ export const addTransaction = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireAuthUser(ctx)
+    if (args.requestId !== undefined) {
+      const posted = await findPostedTransaction(
+        ctx,
+        user._id,
+        args.requestId,
+        args,
+      )
+      if (posted) return posted
+    }
     const occurredAt = args.occurredAt ?? Date.now()
     const envelope = resolveEnvelopeFields(
       args.type,
@@ -1407,6 +1420,15 @@ export const addTransaction = mutation({
     })
 
     await applyTransactionBalanceTransition(ctx, user._id, null, input)
+    if (args.requestId !== undefined) {
+      await recordPostedRequest(
+        ctx,
+        user._id,
+        args.requestId,
+        args,
+        transactionId,
+      )
+    }
     if (args.suggestedCategoryId)
       await recordExpenseCorrection(
         ctx,

@@ -115,6 +115,17 @@ export default defineSchema({
     .index('by_user_and_debt_and_time', ['userId', 'debtId', 'occurredAt'])
     .index('by_user_and_account', ['userId', 'accountId'])
     .index('by_user_and_to_account', ['userId', 'toAccountId']),
+  /**
+   * One row per new entry posted with a request ID, so a replay posts once.
+   * Rows outlive a deleted transaction: a late replay must not bring it back.
+   */
+  postedRequests: defineTable({
+    userId: v.string(),
+    requestId: v.string(),
+    /** SHA-256 of the request, so its payee and note are not stored twice. */
+    contentHash: v.string(),
+    transactionId: v.id('transactions'),
+  }).index('by_user_and_request', ['userId', 'requestId']),
   budgets: defineTable({
     userId: v.string(),
     cycleId: v.id('cycles'),
