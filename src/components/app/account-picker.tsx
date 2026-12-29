@@ -4,9 +4,11 @@ import { Button } from '#/components/ui/button'
 import { isSpendableAccount } from '#/lib/app-data'
 import { cn } from '#/lib/utils'
 
+import type { ReactNode } from 'react'
 import type { Account } from '#/lib/app-data'
 
 export function AccountPicker({
+  id,
   label,
   accounts,
   selected,
@@ -14,7 +16,8 @@ export function AccountPicker({
   className,
   includeAll = false,
 }: {
-  label: string
+  id?: string
+  label: ReactNode
   accounts: Account[]
   selected: string
   onSelect: (id: string) => void
@@ -30,7 +33,7 @@ export function AccountPicker({
       )
 
   return (
-    <fieldset className={cn('mt-5', className)}>
+    <fieldset id={id} className={cn('mt-5', className)}>
       <legend className="field-label mb-2">{label}</legend>
       <div className="flex min-w-0 flex-wrap gap-2">
         {visibleAccounts.map((account) => (
