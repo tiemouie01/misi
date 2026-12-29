@@ -943,7 +943,8 @@
           <p>
             Transactions persist through Convex for authenticated users. The
             current product requires a connection for writes and does not
-            promise an offline queue.
+            promise an offline queue. Each new entry carries a request ID, so
+            repeating the same save posts it once.
           </p>
         </div>
       </section>

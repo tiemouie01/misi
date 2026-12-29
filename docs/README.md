@@ -14,6 +14,7 @@
 | Trace an expense from suggestion to save           | [Quick Add architecture](architecture/intelligent-quick-add.md)     |
 | Check stored fields, mutations or rollout switches | [Preferences and configuration](reference/quick-add-preferences.md) |
 | Understand why ranking runs on the device          | [ADR 0001](decisions/0001-local-first-predictions.md)               |
+| Understand how a repeated save posts once          | [ADR 0002](decisions/0002-post-once-request-ids.md)                 |
 | Verify a change before release                     | [Quick Add test guide](testing/intelligent-quick-add.md)            |
 
 The [product specification](SPEC.html) includes planned work. The guides describe released behavior.
