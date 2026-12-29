@@ -7,6 +7,7 @@ import type {
   StoredAdjustPolarity,
   StoredClaimAction,
 } from '../../shared/claim'
+import type { TransactionPayload } from '../../shared/transaction-draft'
 
 export interface Account {
   id: string
@@ -153,6 +154,8 @@ export interface Debt {
 }
 
 export interface QuickAddInitial {
+  /** Kept when a failed save reopens the sheet. New sheets get a fresh one. */
+  requestId?: string
   suggestedCategoryId?: string
   transactionId?: string
   mode: TxnType
@@ -179,27 +182,9 @@ export interface QuickAddInitial {
   adjustPolarity?: AdjustPolarity
 }
 
-export interface QuickAddPayload {
-  suggestedCategoryId?: string
+export interface QuickAddPayload extends TransactionPayload {
   transactionId?: string
-  type: TxnType
-  amount: number
-  categoryId?: string
-  accountId?: string
-  toAccountId?: string
-  payee: string
-  sourceId?: string
-  items?: string
-  note?: string
-  occurredAt?: number
-  excludeFromBudget?: boolean
   reconcile?: true
-  fromSavings?: boolean
-  debtId?: string
-  newDebtName?: string
-  restoreArchivedDebt?: boolean
-  claimAction?: ClaimAction
-  adjustPolarity?: AdjustPolarity
 }
 
 export type { OneTapRecent as RecentTransaction } from '../../shared/one-tap-recents'
