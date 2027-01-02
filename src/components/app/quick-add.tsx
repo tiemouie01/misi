@@ -8,10 +8,17 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { AccountPicker } from '#/components/app/account-picker'
 import { ExpensePreferences } from '#/components/app/expense-preferences'
 import { ExpenseShortcuts } from '#/components/app/expense-shortcuts'
+import {
+  TEXT_ENTRY_ID,
+  TextEntry,
+  checkSentence,
+  textEntryFailures,
+} from '#/components/app/text-entry'
 import { CategoryPicker } from '#/components/app/category-picker'
 import { GlassLens } from '#/components/liquid-glass/glass-lens'
 import { Badge } from '#/components/ui/badge'
@@ -81,7 +88,10 @@ import {
   contextualTemplates,
   suggestionHeading,
 } from '../../../shared/quick-add-context'
+import { transactionDayLabel } from '../../../shared/dashboard-dates'
 import { correctedTarget } from '../../../shared/expense-rules'
+import { carryTextAmount, parseTextEntry } from '../../../shared/text-entry'
+import { createRequestId } from '../../../shared/transaction-draft'
 import {
   expenseTargetKey,
   normalizeAlias,
@@ -89,6 +99,8 @@ import {
 import type { ExpenseTarget } from '../../../shared/expense-aliases'
 import type { Category } from '#/lib/categories'
 import type { ExpenseTemplate } from '../../../shared/one-tap-recents'
+import type { TextAmount } from '../../../shared/text-entry'
+import type { DraftField } from '../../../shared/transaction-draft'
 
 interface QuickAddIncomeSource {
   id: string
@@ -190,6 +202,15 @@ function amountToDigits(amount: number) {
   return String(Math.round(amount * 100) / 100)
 }
 
+/** The fields each type of entry shows, in the order they appear. */
+const TEXT_FIELDS: Record<TxnType, DraftField[]> = {
+  expense: ['amount', 'currency', 'category', 'account', 'date'],
+  income: ['amount', 'currency', 'account', 'incomeSource', 'date'],
+  transfer: ['amount', 'currency', 'account', 'toAccount', 'date'],
+  claim: ['amount', 'currency', 'debt', 'claimAction', 'account', 'date'],
+  allocation: [],
+}
+
 /** Null when the MWK amount is worth less than a cent at this rate. */
 function usdLegAmount(mwkAmount: number, usdRate: number) {
   try {
@@ -227,9 +248,12 @@ function formatEnteredAmount(value: number, currency: Account['currency']) {
 
 function TransactionDatePicker({
   occurredAt,
+  needsCheck,
   onChange,
 }: {
   occurredAt: number
+  /** No date is settled yet, so show none as chosen. */
+  needsCheck: boolean
   onChange: (occurredAt: number) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -241,17 +265,24 @@ function TransactionDatePicker({
         <Button
           type="button"
           variant="ghost"
-          className="h-10 w-[9.25rem] max-w-full shrink justify-start glass-well rounded-xl border px-3 font-semibold text-sea-ink"
-          aria-label="Transaction date"
+          className={cn(
+            'h-10 w-[9.25rem] max-w-full shrink justify-start glass-well rounded-xl border px-3 font-semibold text-sea-ink',
+            needsCheck && 'text-coral-deep',
+          )}
+          aria-label={
+            needsCheck ? 'Choose the transaction date' : 'Transaction date'
+          }
         >
           <CalendarIcon className="size-4 shrink-0 text-lagoon-deep" />
-          <span className="truncate">{formatTransactionDate(occurredAt)}</span>
+          <span className="truncate">
+            {needsCheck ? 'Choose date' : formatTransactionDate(occurredAt)}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
-          selected={selected}
+          selected={needsCheck ? undefined : selected}
           defaultMonth={selected}
           onSelect={(date) => {
             if (!date) return
@@ -402,6 +433,22 @@ function RecentChips({
   )
 }
 
+/** Marks a field that typed text left open. */
+function CheckMark({ show }: { show: boolean }) {
+  return show ? <span className="text-coral-deep"> · Choose one</span> : null
+}
+
+/** What typed text left for the user, cleared field by field. */
+interface TextCheck {
+  type: TxnType
+  open: DraftField[]
+  typed: Partial<Record<DraftField, string>>
+  /** The amount as typed, until it is changed by hand on a chosen account. */
+  amount?: TextAmount
+  note?: string
+  readAt: number
+}
+
 function ClaimFields({
   debts,
   allDebts,
@@ -414,6 +461,7 @@ function ClaimFields({
   adjustPolarity,
   accountId,
   fromSavings,
+  needsCheck,
   lockDebt,
   baseBalance,
   previewSummary,
@@ -438,6 +486,8 @@ function ClaimFields({
   adjustPolarity: AdjustPolarity
   accountId: string
   fromSavings: boolean
+  /** Fields typed text left open. Nothing is shown as chosen for them. */
+  needsCheck: ReadonlySet<DraftField>
   lockDebt: boolean
   baseBalance: number
   previewSummary: string | null
@@ -472,8 +522,11 @@ function ClaimFields({
 
   return (
     <>
-      <fieldset className="mt-5">
-        <legend className="field-label mb-2">Person or debt</legend>
+      <fieldset id="quick-add-debt" className="mt-5">
+        <legend className="field-label mb-2">
+          Person or debt
+          <CheckMark show={needsCheck.has('debt')} />
+        </legend>
         <div className="flex min-w-0 flex-wrap gap-2">
           {debts.map((debt) => (
             <Button
@@ -498,10 +551,16 @@ function ClaimFields({
               variant="chip"
               size="chip"
               aria-pressed={creatingNew}
+              // Holds a typed name, which analytics must not record.
+              className="ph-no-capture max-w-full"
               onClick={onStartCreate}
             >
               <Plus className="size-3.5" />
-              New
+              <span className="truncate">
+                {needsCheck.has('debt') && newDebtName
+                  ? `New: ${newDebtName}`
+                  : 'New'}
+              </span>
             </Button>
           )}
         </div>
@@ -561,8 +620,11 @@ function ClaimFields({
           </p>
         )}
       </fieldset>
-      <fieldset className="mt-4">
-        <legend className="field-label mb-2">Direction</legend>
+      <fieldset id="quick-add-claimAction" className="mt-4">
+        <legend className="field-label mb-2">
+          Direction
+          <CheckMark show={needsCheck.has('claimAction')} />
+        </legend>
         <div className="flex min-w-0 flex-wrap gap-2">
           {CLAIM_ACTIONS.map((action) => (
             <Button
@@ -570,7 +632,9 @@ function ClaimFields({
               type="button"
               variant="chip"
               size="chip"
-              aria-pressed={claimAction === action}
+              aria-pressed={
+                !needsCheck.has('claimAction') && claimAction === action
+              }
               onClick={() => onClaimAction(action)}
             >
               {claimActionLabel(action)}
@@ -600,14 +664,17 @@ function ClaimFields({
         </fieldset>
       )}
       {!hidesAccount && (
-        <fieldset className="mt-5">
-          <legend className="field-label mb-2">Account (optional)</legend>
+        <fieldset id="quick-add-account" className="mt-5">
+          <legend className="field-label mb-2">
+            {needsCheck.has('account') ? 'Account' : 'Account (optional)'}
+            <CheckMark show={needsCheck.has('account')} />
+          </legend>
           <div className="flex min-w-0 flex-wrap gap-2">
             <Button
               type="button"
               variant="chip"
               size="chip"
-              aria-pressed={!accountId}
+              aria-pressed={!accountId && !needsCheck.has('account')}
               onClick={() => onAccountId('')}
             >
               Balance only
@@ -626,7 +693,7 @@ function ClaimFields({
               </Button>
             ))}
           </div>
-          {!accountId && (
+          {!accountId && !needsCheck.has('account') && (
             <p className="mt-1.5 text-xs text-sea-ink-soft">
               Updates the balance without changing any account.
             </p>
@@ -801,6 +868,9 @@ export function QuickAddSheet({
     initial.adjustPolarity ?? 'toward_owed_to_you',
   )
   const [occurredAt, setOccurredAt] = useState(initial.occurredAt ?? 0)
+  const [text, setText] = useState('')
+  const [textFailure, setTextFailure] = useState<string | null>(null)
+  const [textCheck, setTextCheck] = useState<TextCheck | null>(null)
   const isAutoSave = initial.autoSave === true
   const fromAccount = accounts.find((account) => account.id === accountId)
   const toAccount = accounts.find((account) => account.id === toAccountId)
@@ -808,8 +878,19 @@ export function QuickAddSheet({
     ? 'MWK'
     : mode === 'claim'
       ? 'MWK'
-      : (fromAccount?.currency ?? 'MWK')
+      : (fromAccount?.currency ?? textCheck?.amount?.currency ?? 'MWK')
   const conversionRate = initial.fxRate ?? usdRate
+  const openFields = TEXT_FIELDS[mode].filter(
+    (field) =>
+      textCheck?.open.includes(field) &&
+      // An adjustment has no account to choose.
+      !(
+        field === 'account' &&
+        mode === 'claim' &&
+        claimForbidsAccount(claimAction)
+      ),
+  )
+  const needsCheck: ReadonlySet<DraftField> = new Set(openFields)
   // The keypad holds a sum like "1200+350*2"; everything downstream uses its
   // result. Negative, unworkable (÷ 0) or oversized results can't be saved.
   const calculated = evaluateExpression(digits)
@@ -843,6 +924,16 @@ export function QuickAddSheet({
     mode === 'expense' &&
     !isEditing &&
     !isAutoSave
+  // Only on a blank new entry. Prefilled ones already have their details.
+  const textEntryEnabled =
+    import.meta.env.VITE_QUICK_ADD_TEXT !== 'false' &&
+    !isEditing &&
+    !isAutoSave &&
+    !initial.reconcile &&
+    initial.amount === undefined &&
+    !initial.accountId &&
+    !initial.debtId
+  const textClaim = textCheck?.type === 'claim'
   const useTemplates = canSuggest && digits !== ''
   const contextual =
     canSuggest &&
@@ -939,6 +1030,7 @@ export function QuickAddSheet({
     : selectedDebt?.name
   const claimPreview =
     mode === 'claim' &&
+    !needsCheck.has('claimAction') &&
     nextClaimBalance !== null &&
     (selectedDebt || trimmedNewDebtName.length > 0)
       ? describeMovementPreview({
@@ -961,6 +1053,7 @@ export function QuickAddSheet({
     ? trimmedNewDebtName.length > 0 && !newDebtHasActiveDuplicate
     : Boolean(debtId)
   const canSave =
+    openFields.length === 0 &&
     amount > 0 &&
     amountMwk > 0 &&
     (amountCurrency !== 'USD' || conversionRate > 0) &&
@@ -990,12 +1083,56 @@ export function QuickAddSheet({
     })
   }
 
+  /** Closes checked fields. `next` is what the amount is now entered in. */
+  function settle(
+    fields: DraftField[],
+    next?: { currency: Account['currency'] | undefined },
+  ) {
+    if (!textCheck) return
+    const open = new Set(textCheck.open)
+    for (const field of fields) open.delete(field)
+    let { amount: typedAmount } = textCheck
+    if (next && typedAmount) {
+      const carried = carryTextAmount(typedAmount, next.currency)
+      typedAmount = carried.amount
+      setDigits(carried.digits)
+      if (carried.clashes) open.add('currency')
+      else open.delete('currency')
+    }
+    setTextCheck({ ...textCheck, open: [...open], amount: typedAmount })
+  }
+
+  function currencyOf(id: string) {
+    return accounts.find((account) => account.id === id)?.currency
+  }
+
   function selectAccount(nextAccountId: string) {
-    retargetAmount(accountId, nextAccountId)
+    if (!textCheck?.amount) retargetAmount(accountId, nextAccountId)
+    settle(['account'], { currency: currencyOf(nextAccountId) })
     setAccountId(nextAccountId)
   }
 
+  /** An amount entered by hand is in the currency shown above it. */
+  function settleAmountByHand(next: string) {
+    if (!textCheck || next === digits) return
+    const shown = needsCheck.has('currency') || mode === 'claim'
+    setTextCheck({
+      ...textCheck,
+      open: textCheck.open.filter(
+        (field) => field !== 'amount' && field !== 'currency',
+      ),
+      amount:
+        mode === 'claim' || !fromAccount
+          ? {
+              digits: next,
+              currency: shown ? amountCurrency : textCheck.amount?.currency,
+            }
+          : undefined,
+    })
+  }
+
   function appendDigits(value: string) {
+    settleAmountByHand(appendCalculatorKey(digits, value))
     setDigits((current) => appendCalculatorKey(current, value))
   }
 
@@ -1018,6 +1155,7 @@ export function QuickAddSheet({
     clearHold.current.cleared = false
     clearHold.current.timer = window.setTimeout(() => {
       clearHold.current.cleared = true
+      settleAmountByHand('')
       setDigits('')
     }, 500)
   }
@@ -1032,6 +1170,7 @@ export function QuickAddSheet({
       clearHold.current.cleared = false
       return
     }
+    settleAmountByHand(digits.slice(0, -1))
     setDigits((current) => current.slice(0, -1))
   }
 
@@ -1104,68 +1243,41 @@ export function QuickAddSheet({
   }
 
   const dialogRef = useRef<HTMLDivElement>(null)
-  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target
-    // Nested pickers are portalled outside this sheet. Enter there should
-    // select a category or date without also saving the transaction.
-    if (
-      event.defaultPrevented ||
-      !(target instanceof Node) ||
-      !dialogRef.current?.contains(target)
-    )
-      return
-    if (
-      event.key === 'Enter' &&
-      target instanceof Element &&
-      target.closest('button')
-    )
-      return
-    const inField =
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement
-    if (inField) {
-      if (event.key === 'Enter') {
-        event.preventDefault()
-        save()
-      }
-      return
-    }
-    if (/^\d$/.test(event.key)) {
-      event.preventDefault()
-      appendDigits(event.key)
-    } else if (event.key === '.' || event.key === ',') {
-      event.preventDefault()
-      appendDigits('.')
-    } else if (isCalculatorOperator(event.key)) {
-      event.preventDefault()
-      appendDigits(event.key)
-    } else if (event.key === 'Backspace') {
-      event.preventDefault()
-      setDigits((current) => current.slice(0, -1))
-    } else if (event.key === 'Delete') {
-      event.preventDefault()
-      setDigits('')
-    } else if (event.key === '=') {
-      event.preventDefault()
-      commitExpression()
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      if (hasOperator(digits)) commitExpression()
-      else save()
-    }
-  })
-
+  // After a fill, move on to the first open question, or to the save button.
+  // It also closes the phone keyboard, which would cover the form.
+  const filledAt = useRef(0)
+  const [fillCount, setFillCount] = useState(0)
   useEffect(() => {
-    const hold = clearHold.current
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      window.clearTimeout(hold.timer)
-    }
-  }, [])
+    if (fillCount === 0) return
+    const next =
+      dialogRef.current?.querySelector<HTMLElement>('[data-text-check]') ??
+      dialogRef.current?.querySelector<HTMLElement>('[data-save]:enabled') ??
+      dialogRef.current
+    next?.focus({ preventScroll: true })
+  }, [fillCount])
 
   const amountDisplay = formatAmountDigitsDisplay(digits, amountCurrency)
   const isExpression = hasOperator(digits)
+  // Read from the form, so it stays right after edits.
+  const accountName = fromAccount?.name
+  const textSummary = [
+    textCheck &&
+      !needsCheck.has('date') &&
+      transactionDayLabel(occurredAt, textCheck.readAt),
+    mode === 'transfer'
+      ? [accountName, toAccount?.name].filter(Boolean).join(' → ')
+      : mode === 'claim' && !accountId && !needsCheck.has('account')
+        ? 'Balance only'
+        : accountName,
+    // Last, because a long name is cut short.
+    mode === 'expense' || mode === 'income'
+      ? payee.trim()
+      : mode === 'claim'
+        ? claimTargetName
+        : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const expressionPreview =
     calculated === null
       ? "Can't divide by 0"
@@ -1176,13 +1288,15 @@ export function QuickAddSheet({
           : `= ${formatEnteredAmount(calculated, amountCurrency)}`
   const saveLabel = isEditing
     ? 'Save changes'
-    : mode === 'expense'
-      ? `Log expense${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
-      : mode === 'income'
-        ? `Log income${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
-        : mode === 'claim'
-          ? `${claimPreview?.verb ?? claimActionLabel(claimAction)}${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
-          : `Move${amount ? ` ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
+    : openFields.length > 0
+      ? checkSentence(openFields)
+      : mode === 'expense'
+        ? `Log expense${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
+        : mode === 'income'
+          ? `Log income${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
+          : mode === 'claim'
+            ? `${claimPreview?.verb ?? claimActionLabel(claimAction)}${amount ? ` — ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
+            : `Move${amount ? ` ${formatEnteredAmount(amount, amountCurrency)}` : ''}`
 
   // Optional fields behind "More details", summarised while collapsed.
   const defaultPayee =
@@ -1220,44 +1334,153 @@ export function QuickAddSheet({
   const detailsOpen = isAutoSave || showDetails
 
   function applyTarget(target: ExpenseTarget) {
+    const nextAccountId = resolveAccountId(target.accountId)
+    settle(['category', 'account'], { currency: currencyOf(nextAccountId) })
+    fillTarget(target, nextAccountId)
+  }
+
+  function fillTarget(target: ExpenseTarget, nextAccountId: string) {
     setSuggestion(preferencesEnabled ? target : null)
     setCategoryId(target.categoryId)
-    setAccountId(resolveAccountId(target.accountId))
+    setAccountId(nextAccountId)
     setPayee(target.payee)
   }
 
   function selectRecent(recent: ExpenseChip) {
     if ('amount' in recent) {
+      // This amount replaces the typed one.
+      setTextCheck(
+        textCheck && {
+          ...textCheck,
+          open: textCheck.open.filter((field) => field === 'date'),
+          amount: undefined,
+        },
+      )
       const nextAccountId = resolveAccountId(recent.accountId)
       const nextAccount = accounts.find(
         (account) => account.id === nextAccountId,
       )
       const display = recentDisplayAmount(recent, nextAccount, conversionRate)
       setDigits(amountToDigits(display.amount))
+      fillTarget(recent, nextAccountId)
+      return
     }
     applyTarget(recent)
   }
 
+  /** Fills the form from the typed text. Nothing is saved. */
+  function fillFromText() {
+    const now = Date.now()
+    const result = parseTextEntry(text, {
+      now,
+      requestId: createRequestId(),
+      accounts: pickerAccounts,
+      categories,
+      aliases: templatesEnabled ? expenseAliases : [],
+      templates: templatesEnabled ? expenseTemplates : [],
+      rules,
+      incomeSources,
+      debts: activeDebts,
+    })
+    if (!result.ok) {
+      setTextFailure(textEntryFailures[result.reason])
+      return
+    }
+    const { draft, typed } = result
+    const open = draft.unresolved
+    setTextFailure(null)
+    const typedDigits = amountToDigits(draft.amount ?? 0)
+    const clashes = open.includes('currency')
+    setTextCheck({
+      type: draft.type,
+      open,
+      typed,
+      amount:
+        typedDigits && (draft.currency || !clashes)
+          ? { digits: typedDigits, currency: draft.currency }
+          : undefined,
+      note: draft.note,
+      readAt: now,
+    })
+    setMode(draft.type)
+    // Digits are read in the account's currency, so withhold any others.
+    setDigits(clashes ? '' : typedDigits)
+    setOccurredAt(draft.occurredAt ?? now)
+    setNote((current) =>
+      draft.note || current === textCheck?.note ? (draft.note ?? '') : current,
+    )
+    setAccountId(('accountId' in draft && draft.accountId) || '')
+    setSuggestion(null)
+    if (draft.type === 'expense') {
+      setPayee(draft.payee ?? '')
+      setCategoryId(draft.categoryId ?? '')
+      if (
+        preferencesEnabled &&
+        draft.suggestedCategoryId &&
+        draft.accountId &&
+        draft.payee
+      ) {
+        setSuggestion({
+          categoryId: draft.suggestedCategoryId,
+          accountId: draft.accountId,
+          payee: draft.payee,
+        })
+      }
+    } else if (draft.type === 'income') {
+      setPayee(draft.payee ?? '')
+      setSourceId(draft.sourceId ?? '')
+    } else if (draft.type === 'transfer') {
+      setToAccountId(draft.toAccountId ?? '')
+    } else if (draft.type === 'claim') {
+      setDebtId(draft.debtId ?? '')
+      setCreatingNewDebt(false)
+      setNewDebtName(draft.newDebtName ?? '')
+      setRestoreArchivedDebt(false)
+      setClaimAction(draft.claimAction ?? 'give')
+      if (draft.claimAction !== 'give') setFromSavings(false)
+    }
+    if (open.includes('date')) setShowDetails(true)
+    filledAt.current = performance.now()
+    setFillCount((current) => current + 1)
+  }
+
+  /** Moves to a field that still needs an answer. */
+  function goToField(field: DraftField) {
+    if (field === 'amount' || field === 'currency') {
+      dialogRef.current?.focus()
+      return
+    }
+    if (field === 'date') flushSync(() => setShowDetails(true))
+    const target = dialogRef.current?.querySelector(`#quick-add-${field}`)
+    target?.scrollIntoView({ block: 'center' })
+    target?.querySelector('button')?.focus({ preventScroll: true })
+  }
+
   function switchMode(nextMode: TxnType) {
     setSuggestion(null)
-    const nextAccountId =
-      nextMode === 'transfer'
+    // An account the text left open stays open in the new mode.
+    const nextAccountId = needsCheck.has('account')
+      ? ''
+      : nextMode === 'transfer'
         ? defaultTransferFromAccountId
         : nextMode === 'claim'
           ? defaultMwkAccountId
           : mode === 'transfer' || mode === 'claim'
             ? defaultExpenseAccountId
             : accountId
-    retargetAmount(accountId, nextAccountId)
+    if (!textCheck?.amount) retargetAmount(accountId, nextAccountId)
+    settle([], {
+      currency: nextMode === 'claim' ? 'MWK' : currencyOf(nextAccountId),
+    })
     setMode(nextMode)
     if (nextMode === 'transfer') {
-      setAccountId(defaultTransferFromAccountId)
+      setAccountId(nextAccountId)
       setToAccountId(defaultTransferToAccountId)
     } else if (mode === 'transfer' || nextMode === 'claim') {
       setAccountId(nextAccountId)
     }
     if (nextMode === 'claim') {
-      if (!debtId && !creatingNewDebt) {
+      if (!debtId && !creatingNewDebt && !textCheck?.open.includes('debt')) {
         if (activeDebts[0]) {
           setDebtId(activeDebts[0].id)
           setRestoreArchivedDebt(false)
@@ -1272,6 +1495,70 @@ export function QuickAddSheet({
       setSourceId(defaultIncomeSourceId(incomeSources))
     }
   }
+
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target
+    // Nested pickers are portalled outside this sheet. Enter there should
+    // select a category or date without also saving the transaction.
+    if (
+      event.defaultPrevented ||
+      !(target instanceof Node) ||
+      !dialogRef.current?.contains(target)
+    )
+      return
+    if (
+      event.key === 'Enter' &&
+      target instanceof Element &&
+      target.closest('button')
+    )
+      return
+    const inField =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement
+    if (inField) {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        if (target.id !== TEXT_ENTRY_ID) save()
+        // Enter that picks a keyboard suggestion is not a submit.
+        else if (!event.isComposing) fillFromText()
+      }
+      return
+    }
+    if (/^\d$/.test(event.key)) {
+      event.preventDefault()
+      appendDigits(event.key)
+    } else if (event.key === '.' || event.key === ',') {
+      event.preventDefault()
+      appendDigits('.')
+    } else if (isCalculatorOperator(event.key)) {
+      event.preventDefault()
+      appendDigits(event.key)
+    } else if (event.key === 'Backspace') {
+      event.preventDefault()
+      settleAmountByHand(digits.slice(0, -1))
+      setDigits((current) => current.slice(0, -1))
+    } else if (event.key === 'Delete') {
+      event.preventDefault()
+      settleAmountByHand('')
+      setDigits('')
+    } else if (event.key === '=') {
+      event.preventDefault()
+      commitExpression()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      if (hasOperator(digits)) commitExpression()
+      else save()
+    }
+  })
+
+  useEffect(() => {
+    const hold = clearHold.current
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      window.clearTimeout(hold.timer)
+    }
+  }, [])
 
   return (
     <Dialog
@@ -1329,6 +1616,25 @@ export function QuickAddSheet({
         </div>
         <div className="grid min-w-0 items-start md:grid-cols-2 md:gap-6">
           <div className="min-w-0 md:top-20 md:[@media(min-height:42rem)]:sticky">
+            {textEntryEnabled && (
+              <TextEntry
+                value={text}
+                onChange={setText}
+                onFill={fillFromText}
+                failure={textFailure}
+                summary={textCheck && textSummary}
+                checks={openFields.map((field) => ({
+                  field,
+                  typed: textCheck?.typed[field],
+                }))}
+                hint={
+                  needsCheck.has('currency')
+                    ? `Enter the amount in ${amountCurrency}${mode === 'claim' ? '' : ', or choose another account'}.`
+                    : undefined
+                }
+                onCheck={goToField}
+              />
+            )}
             <div className="mt-3 flex min-h-24 min-w-0 flex-col items-center justify-center rounded-[20px] border border-white/15 bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklab,var(--water-light)_24%,transparent),transparent_75%),linear-gradient(140deg,var(--ground-a),var(--ground-b))] px-3 py-3 text-center text-white shadow-[inset_0_1px_0_#ffffff26] md:mt-5 md:min-h-28">
               <p className="text-sm font-semibold text-white/85">
                 Amount ({amountCurrency})
@@ -1457,13 +1763,19 @@ export function QuickAddSheet({
                     categories={categories}
                   />
                 )}
-                <div className="mt-5 min-w-0">
-                  <p className="field-label mb-2">Category</p>
+                <div id="quick-add-category" className="mt-5 min-w-0">
+                  <p className="field-label mb-2">
+                    Category
+                    <CheckMark show={needsCheck.has('category')} />
+                  </p>
                   <CategoryPicker
                     categories={categories}
                     usage={categoryUsage}
                     value={categoryId}
-                    onChange={setCategoryId}
+                    onChange={(key) => {
+                      setCategoryId(key)
+                      settle(['category'])
+                    }}
                   />
                 </div>
               </>
@@ -1471,24 +1783,45 @@ export function QuickAddSheet({
             {!isAutoSave && mode === 'transfer' && (
               <>
                 <AccountPicker
-                  label="From account"
+                  id="quick-add-account"
+                  label={
+                    <>
+                      From account
+                      <CheckMark show={needsCheck.has('account')} />
+                    </>
+                  }
                   accounts={pickerAccounts}
                   selected={accountId}
                   onSelect={selectAccount}
                   includeAll
                 />
                 <AccountPicker
-                  label="To account"
+                  id="quick-add-toAccount"
+                  label={
+                    <>
+                      To account
+                      <CheckMark show={needsCheck.has('toAccount')} />
+                    </>
+                  }
                   accounts={pickerAccounts}
                   selected={toAccountId}
-                  onSelect={setToAccountId}
+                  onSelect={(id) => {
+                    setToAccountId(id)
+                    settle(['toAccount'])
+                  }}
                   includeAll
                 />
               </>
             )}
             {!isAutoSave && mode !== 'transfer' && mode !== 'claim' && (
               <AccountPicker
-                label={mode === 'income' ? 'Into account' : 'From account'}
+                id="quick-add-account"
+                label={
+                  <>
+                    {mode === 'income' ? 'Into account' : 'From account'}
+                    <CheckMark show={needsCheck.has('account')} />
+                  </>
+                }
                 accounts={pickerAccounts}
                 selected={accountId}
                 onSelect={selectAccount}
@@ -1508,6 +1841,7 @@ export function QuickAddSheet({
                 adjustPolarity={adjustPolarity}
                 accountId={accountId}
                 fromSavings={fromSavings}
+                needsCheck={needsCheck}
                 lockDebt={isEditing}
                 baseBalance={claimBaseBalance}
                 previewSummary={claimPreview?.summary ?? null}
@@ -1517,8 +1851,10 @@ export function QuickAddSheet({
                   setNewDebtName('')
                   setRestoreArchivedDebt(false)
                   setDebtId(id)
+                  settle(['debt'])
                   const debt = debts.find((item) => item.id === id)
-                  if (debt && !isEditing) {
+                  // The text already said who gave, or that it is unclear.
+                  if (debt && !isEditing && !textClaim) {
                     setClaimAction(defaultClaimAction(debt.balance))
                   }
                 }}
@@ -1526,6 +1862,7 @@ export function QuickAddSheet({
                   setCreatingNewDebt(true)
                   setDebtId('')
                   setRestoreArchivedDebt(false)
+                  settle(['debt'])
                 }}
                 onNewDebtName={setNewDebtName}
                 onRestoreArchived={(archivedDebt) => {
@@ -1533,12 +1870,13 @@ export function QuickAddSheet({
                   setNewDebtName('')
                   setDebtId(archivedDebt.id)
                   setRestoreArchivedDebt(true)
-                  if (!isEditing) {
+                  if (!isEditing && !textClaim) {
                     setClaimAction(defaultClaimAction(archivedDebt.balance))
                   }
                 }}
                 onClaimAction={(nextAction) => {
                   setClaimAction(nextAction)
+                  settle(['claimAction'])
                   if (nextAction !== 'give') {
                     setFromSavings(false)
                   }
@@ -1546,6 +1884,7 @@ export function QuickAddSheet({
                 onAdjustPolarity={setAdjustPolarity}
                 onAccountId={(nextAccountId) => {
                   setAccountId(nextAccountId)
+                  settle(['account'])
                   if (!nextAccountId) {
                     setFromSavings(false)
                   }
@@ -1556,18 +1895,25 @@ export function QuickAddSheet({
             {!isAutoSave &&
               mode === 'income' &&
               (incomeSources.length > 0 || archivedIncomeSourceId) && (
-                <fieldset className="mt-5">
-                  <legend className="field-label mb-2">Income source</legend>
+                <fieldset id="quick-add-incomeSource" className="mt-5">
+                  <legend className="field-label mb-2">
+                    Income source
+                    <CheckMark show={needsCheck.has('incomeSource')} />
+                  </legend>
                   <div className="flex min-w-0 flex-wrap gap-2">
                     <Button
                       type="button"
                       variant="chip"
                       size="chip"
-                      aria-pressed={!sourceId}
+                      aria-pressed={
+                        !sourceId && !needsCheck.has('incomeSource')
+                      }
                       onClick={() => {
                         // Start an unassigned income without retaining the source
                         // description that was selected before this action.
-                        setPayee('')
+                        // A name the user typed is not a source description.
+                        if (!needsCheck.has('incomeSource')) setPayee('')
+                        settle(['incomeSource'])
                         setSourceId('')
                       }}
                     >
@@ -1599,6 +1945,7 @@ export function QuickAddSheet({
                             (item) => item.id === sourceId,
                           )
                           setSourceId(source.id)
+                          settle(['incomeSource'])
                           if (
                             !payee.trim() ||
                             payee.trim().toLowerCase() ===
@@ -1752,10 +2099,14 @@ export function QuickAddSheet({
                     </span>
                   </Button>
                 )}
-                <div className="mt-5 flex min-w-0 gap-2.5">
+                <div id="quick-add-date" className="mt-5 flex min-w-0 gap-2.5">
                   <TransactionDatePicker
                     occurredAt={occurredAt}
-                    onChange={setOccurredAt}
+                    needsCheck={needsCheck.has('date')}
+                    onChange={(next) => {
+                      setOccurredAt(next)
+                      settle(['date'])
+                    }}
                   />
                   <Label htmlFor="quick-add-note" className="sr-only">
                     Note
@@ -1786,7 +2137,15 @@ export function QuickAddSheet({
           )}
           <Button
             type="button"
+            data-save=""
             disabled={!canSave}
+            onKeyDown={(event) => {
+              // The Enter that filled the form, held or pressed twice, must
+              // not also save it.
+              const sinceFill = event.timeStamp - filledAt.current
+              if (event.key === 'Enter' && (event.repeat || sinceFill < 500))
+                event.preventDefault()
+            }}
             size="lg"
             className="h-auto w-full max-w-full px-4 py-3 text-balance whitespace-normal shadow-sm disabled:opacity-45 md:w-auto md:min-w-48"
             onClick={save}

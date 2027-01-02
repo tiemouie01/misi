@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { api } from '../../convex/_generated/api'
+import { createRequestId } from '../../shared/transaction-draft'
 import { addTransactionOptimistically } from '#/lib/optimistic-transactions'
 
 import type { Id } from '../../convex/_generated/dataModel'
@@ -99,6 +100,9 @@ export function useQuickAddSheet({
       open: true,
       initial: {
         ...initial,
+        requestId: isEditing
+          ? undefined
+          : (initial.requestId ?? createRequestId()),
         occurredAt: initial.occurredAt ?? Date.now(),
         accountId: initial.accountId
           ? resolveAccountIdRef.current(initial.accountId, isEditing)
@@ -122,6 +126,8 @@ export function useQuickAddSheet({
     // logging feel sluggish. Close new transactions straight away and bring
     // the sheet back with the error if the save fails.
     const isNew = !payload.transactionId
+    // The sheet that called this, so a retry or double submit repeats its ID.
+    const requestId = sheet.initial.requestId
     if (isNew && !sheetOpenRef.current) return
     if (isNew) closeSheet()
     else setError(null)
@@ -166,6 +172,7 @@ export function useQuickAddSheet({
         toast.success('Transaction updated', { id: 'transaction-saved' })
       } else if (payload.type !== 'allocation') {
         await addTransaction({
+          requestId,
           suggestedCategoryId: payload.suggestedCategoryId,
           type: payload.type,
           amount: payload.amount,
@@ -210,7 +217,7 @@ export function useQuickAddSheet({
         toast.error(message)
       } else {
         const { type, ...fields } = payload
-        openSheet({ ...fields, mode: type })
+        openSheet({ ...fields, mode: type, requestId })
         setError(message)
       }
     }

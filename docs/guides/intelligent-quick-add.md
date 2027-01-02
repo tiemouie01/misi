@@ -4,6 +4,45 @@ Open **Add transaction** or press **N** while you’re outside a text field or d
 Choose **Expense**. Selecting a suggestion fills in the form. You can still change
 any field before you select **Log expense**.
 
+## Type a transaction
+
+Type a short sentence in the box at the top of a new entry and press **Enter**.
+Misi fills in the form and saves nothing until you select the save button.
+
+![Fuel 50k NBS yesterday fills in K50,000, NBS Bank and yesterday’s date, and asks for a category](../assets/intelligent-quick-add/10-text.png)
+
+Here Misi has no saved fuel expense to copy, so it asks for a category. Select
+**Category?** to go to that field. You can save once nothing is left to check.
+
+| To log         | Type something like                                       |
+| -------------- | --------------------------------------------------------- |
+| An expense     | `Fuel 50k NBS yesterday` or `Lunch K7,500 cash`           |
+| Income         | `Received 500k salary NBS`                                |
+| A transfer     | `Transfer 20k from NBS to Airtel`                         |
+| A debt         | `Lent Mary 30k from cash` or `Borrowed 30k from Mary`     |
+| A debt payment | `Mary repaid 10k into cash` or `Repaid Mary 10k from NBS` |
+
+- **Amounts.** `50k` is 50,000 and `1.5m` is 1,500,000. Write `K` or `MWK` for
+  kwacha and `$` or `USD` for dollars.
+- **Dates.** Try `yesterday`, `2 days ago`, `on Monday` or `12 Dec`. Without a
+  date, the entry is for now. Days follow the Blantyre calendar.
+- **Accounts and names.** Part of an account name is enough if no other account
+  shares it. A saved shortcut or a past expense can fill in its category and account.
+
+### What Misi asks you to check
+
+- **Two possible answers.** Examples are two amounts, two people called John,
+  `5/12` or `borrowed Mary 30k`, which people also use to mean lent.
+- **Something missing.** Misi doesn’t pick a category or account for you without
+  a match.
+- **Another currency.** `$10` with a kwacha account leaves the amount blank.
+  Misi doesn’t convert it. Choose a dollar account or enter the kwacha amount.
+  Debts are always in kwacha.
+
+If Misi can’t read the text, the form stays as it was and you can fill it in by
+hand. It reads one transaction at a time, in English, with amounts in digits.
+It doesn’t correct spelling, so check the payee before you save.
+
 ## Repeat an expense or change the amount
 
 | What you want to do                                          | What to do first                                                                                                            |

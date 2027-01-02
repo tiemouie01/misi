@@ -11,7 +11,7 @@ From the repository root, follow [project setup](../../README.md#development)
 and run the focused checks.
 
 ```bash
-node --experimental-strip-types --test shared/one-tap-recents.test.ts shared/expense-aliases.test.ts shared/quick-add-context.test.ts shared/calculator.test.ts shared/fx.test.ts
+node --experimental-strip-types --test shared/one-tap-recents.test.ts shared/expense-aliases.test.ts shared/quick-add-context.test.ts shared/calculator.test.ts shared/fx.test.ts shared/transaction-draft.test.ts shared/text-entry.test.ts
 TZ=UTC node --experimental-strip-types --test shared/dashboard-dates.test.ts
 TZ=Africa/Blantyre node --experimental-strip-types --test shared/dashboard-dates.test.ts
 ```
@@ -111,6 +111,55 @@ before treating either behavior as a failure.
 4. Trigger another proposal and choose **No thanks** on mobile. Reopen the
    sheet and confirm the proposal is gone. One new correction alone should
    not immediately bring it back.
+
+### AI-006 — Drafts and posting once
+
+The [draft tests](../../shared/transaction-draft.test.ts) round-trip each
+transaction type and check request comparison. Check posting through two
+authenticated test clients, A and B. Compare rows, balances, debts and
+preferences before and after every step.
+
+1. Post an expense, income, transfer and debt movement as A, each with a new
+   `requestId`. Repeat each call in sequence and several times at once.
+   Expect the first transaction ID every time, one row and one balance impact.
+2. Repeat for a movement that creates a debt, one that restores an archived
+   debt and a corrected suggestion. Expect one debt and one correction.
+   Archive the restored debt again before a replay. It stays archived.
+3. Reuse a posted ID with another amount, category, account, note or date.
+   Expect a message that the entry is already saved, and no change.
+4. Edit the entry, merge its debt or archive its account, then replay the
+   original call. Expect the first ID and no change. Delete the entry and
+   replay. Expect a rejection and no new row.
+5. Send A’s ID as B with B’s own accounts. B’s entry posts and A’s is untouched.
+6. In the browser, pay more from savings than the savings balance holds. The
+   sheet reopens with the error. Correct it and save. Expect one entry. Log two
+   more in a row and expect both.
+
+### AI-007 — Typed entries
+
+The [parser tests](../../shared/text-entry.test.ts) cover each rule in four time
+zones, plus generated and very long input. In the browser, use Cash and NBS
+Bank in MWK, Dollar in USD and a debt named Mary. Record balances first.
+
+1. Type `Fuel 50k NBS yesterday` and press **Enter**. Expect K50,000, NBS Bank,
+   yesterday and a request to check the category. The network inspector shows
+   no request or Convex message, and saving is blocked. Choose a category and
+   save. Reload and expect one entry on the previous Blantyre day and exactly
+   K50,000 less in NBS Bank. Repeat with the browser set to Los Angeles and
+   Auckland time.
+2. Type `Groceries $10 NBS`. Expect no amount and a currency check. Switch
+   between the accounts and to **Transfer** and **Debt**. The entry can never be
+   saved as K10 or a converted amount. Selecting Dollar brings back $10.
+   Repeat with `lent Mary $10 from cash`.
+3. Save `lent Mary 30k from NBS`, then `Mary repaid 10k into cash`. Expect a
+   K20,000 debt and matching account balances. Save a transfer and check both sides.
+4. Fill in part of the form, then type `Lunch 15k, bus 5k`, `hello there` and
+   `gave Mary 30k`. Each shows a message and leaves the form as it was. Finish
+   the entry by hand. Cancel another filled entry and expect no change.
+5. Use only the keyboard. Focus moves to the first check, or to the save button
+   if there is none. Holding **Enter** in the text box must not save the entry.
+   At 390 × 844, opening the sheet must not raise the phone keyboard.
+6. Open an edit and a debt’s **Add movement**. Neither shows the text box.
 
 ## Failure and release checks
 

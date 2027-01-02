@@ -5,6 +5,10 @@ Entries are grouped by deployment date, newest first.
 
 ## Unreleased
 
+### Added
+
+- Type a transaction such as `Fuel 50k NBS yesterday` in Quick Add to fill in the form. Misi marks anything it can’t settle, and you check and save the entry yourself. The text is read on your device. [See what you can type](docs/guides/intelligent-quick-add.md#type-a-transaction)
+
 ## 2026-12-20 — Intelligent Quick Add
 
 ### Added

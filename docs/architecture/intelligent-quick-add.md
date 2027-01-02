@@ -87,6 +87,20 @@ The sheet applies accepted category preferences and removes duplicate targets
 by normalized payee, category and account. Collisions can leave fewer than three
 chips. Shortcuts use the same category override.
 
+### Typed entries
+
+The text box fills the same form without a request.
+[`parseTextEntry`](../../shared/text-entry.ts) reads the sentence against the
+loaded accounts, categories, shortcuts, templates, preferences, income sources
+and debts. It returns a [`TransactionDraft`](../../shared/transaction-draft.ts)
+whose `unresolved` fields the sheet leaves empty and marks. Saving stays
+blocked until the user settles them, then follows the path below.
+
+The sheet keeps the typed amount with its currency. An account in another
+currency withholds the digits instead of reading or converting them. Amounts
+entered on the keypad still convert when the account changes.
+See the [parsing rules](../reference/quick-add-preferences.md#typed-entries).
+
 ### 3. Save and learn
 
 [`useQuickAddSheet`](../../src/lib/use-quick-add-sheet.ts) closes a new entry
@@ -101,11 +115,52 @@ back both. Manual entries without a suggestion and edits to existing transaction
 do not advance the counter. [Preference decisions](../reference/quick-add-preferences.md)
 affect future suggestions only.
 
+### 4. Post once
+
+Opening a new sheet creates a request ID. A failed save reopens the sheet with
+the same ID, so a corrected retry is still the same intended entry. The next
+new sheet gets a new one. Edits do not send an ID.
+
+`addTransaction` looks up the ID for the signed-in user before it validates
+anything, then records it in the mutation that posts the entry.
+
+```mermaid
+flowchart TD
+    S[Save with request ID] --> F{Already posted by this user?}
+    F -->|No| V[Validate, insert, update balance, record ID]
+    F -->|Yes| E{Entry still in the ledger?}
+    E -->|No| D[Reject: saved and then deleted]
+    E -->|Yes| C{Same content?}
+    C -->|Yes| R[Return the first transaction ID]
+    C -->|No| X[Reject: already saved with different details]
+```
+
+Only the first path writes. A rejected save rolls back whole, so the ID stays
+free for the retry. Convex reruns the second of two concurrent saves, which
+then finds the first. See [ADR 0002](../decisions/0002-post-once-request-ids.md)
+for how content is compared.
+
+## Transaction drafts
+
+[`TransactionDraft`](../../shared/transaction-draft.ts) is the shared format for
+entries that still need review. It holds the native amount and its currency,
+where the draft came from, the fields the user must check and the request ID.
+Quick Add saves amounts in MWK, so the adapters convert explicitly.
+
+| Adapter                  | Behavior                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `draftToQuickAddInitial` | Opens a draft for review with its native amount. Leaves the amount blank if the currency is unknown, or for a USD debt movement, since debts use MWK. Rejects allocations, which are created from Spendable. |
+| `draftToPayload`         | Converts to MWK at the given rate. Rejects a draft with unresolved fields or no amount or currency.                                                                                                          |
+| `payloadToDraft`         | Restores the native amount using the same rate.                                                                                                                                                              |
+
+The sheet reads a native amount in the currency of the selected account. A
+caller must open it with an account in the draft’s currency.
+
 ## Operational limits
 
 The three-chip limit applies to display. Bootstrap size still grows with
 distinct templates, timestamps, amount buckets and saved links. Measure payload
 size and sheet latency with representative histories before expanding the window.
-The in-session submit guard cannot deduplicate independent requests across
-sessions. See the [test guide](../testing/intelligent-quick-add.md) for failure
+Request IDs live in memory. Reloading the page and entering an expense again
+creates a second entry, and so do two sheets opened separately. See the [test guide](../testing/intelligent-quick-add.md) for failure
 and replay checks.
