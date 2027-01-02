@@ -159,6 +159,22 @@ export function OnboardingWizard({
   const errorRef = useRef<HTMLParagraphElement>(null)
 
   const stepIndex = ONBOARDING_STEPS.indexOf(step)
+  const [stepMotion, setStepMotion] = useState<{
+    index: number
+    direction: 'none' | 'forward' | 'backward'
+  }>({ index: stepIndex, direction: 'none' })
+  if (stepMotion.index !== stepIndex) {
+    setStepMotion({
+      index: stepIndex,
+      direction: stepIndex > stepMotion.index ? 'forward' : 'backward',
+    })
+  }
+  const stepHeaderMotionClass =
+    stepMotion.direction === 'forward'
+      ? 'onboarding-step-forward'
+      : stepMotion.direction === 'backward'
+        ? 'onboarding-step-backward'
+        : undefined
   const isFirst = stepIndex === 0
   const isLast = stepIndex === ONBOARDING_STEPS.length - 1
   // The income step shows field-level errors next to the field itself.
@@ -285,35 +301,49 @@ export function OnboardingWizard({
           aria-label="Setup progress"
         />
         <div className="mt-6 flex items-center justify-between gap-3 sm:mt-8">
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="font-display text-3xl leading-tight font-bold tracking-tight text-balance text-sea-ink outline-none sm:text-4xl"
+          <div
+            key={step}
+            className={
+              stepHeaderMotionClass
+                ? `min-w-0 flex-1 ${stepHeaderMotionClass}`
+                : 'min-w-0 flex-1'
+            }
           >
-            {STEP_TITLES[step]}
-          </h1>
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-display text-3xl leading-tight font-bold tracking-tight text-balance text-sea-ink outline-none sm:text-4xl"
+            >
+              {STEP_TITLES[step]}
+            </h1>
+            <p className="mt-2 text-base leading-relaxed text-pretty text-sea-ink-soft">
+              {STEP_INTROS[step]}
+            </p>
+          </div>
           <MisiWaveLive
             className={
               isFirst || isLast
-                ? 'shrink-0 lg:[--wave-width:96px]'
-                : 'shrink-0 lg:[--wave-width:68px]'
+                ? 'shrink-0 self-start lg:[--wave-width:96px]'
+                : 'shrink-0 self-start lg:[--wave-width:68px]'
             }
             size={isFirst || isLast ? 80 : 56}
             mood={isLast ? 'proud' : isFirst ? 'idle' : 'boing'}
             moodKey={stepIndex}
           />
         </div>
-        <p className="mt-2 text-base leading-relaxed text-pretty text-sea-ink-soft">
-          {STEP_INTROS[step]}
-        </p>
 
         {/* Keyed, as glass is drawn in its element. The other steps grow too
-            tall for real glass. */}
+            tall for real glass. Opacity-only entry keeps glass measurements
+            aligned with the card's resting box. */}
         <Card
           key={step}
           variant="panel"
           glass={step === 'welcome' || step === 'payday'}
-          className="mt-5 gap-0 p-4 max-sm:mb-5 sm:mt-6 sm:p-7"
+          className={
+            stepMotion.direction === 'none'
+              ? 'mt-5 gap-0 p-4 max-sm:mb-5 sm:mt-6 sm:p-7'
+              : 'onboarding-card-in mt-5 gap-0 p-4 max-sm:mb-5 sm:mt-6 sm:p-7'
+          }
         >
           {step === 'welcome' && <WelcomeStep {...stepProps} />}
           {step === 'payday' && <PaydayStep {...stepProps} />}

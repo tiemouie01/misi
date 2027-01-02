@@ -17,6 +17,7 @@ import { GlassButton } from '#/components/ui/glass-button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { authClient } from '#/lib/auth-client'
+import { invalidateClientAuth } from '#/lib/client-auth'
 import { errorMessage } from '#/lib/error-message'
 import { WaterWaves } from '#/components/water'
 
@@ -73,6 +74,7 @@ function LoginPage() {
 
     const callbacks = {
       onSuccess: () => {
+        invalidateClientAuth()
         void navigate({ to: '/app' })
       },
       onError: (ctx: { error: { message?: string } }) => {

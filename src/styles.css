@@ -648,6 +648,417 @@ a {
   }
 }
 
+/* ── Route progress bar & page transitions ───────────────────────────────── */
+
+@keyframes route-progress-grow {
+  0% {
+    transform: scaleX(0.06);
+  }
+  45% {
+    transform: scaleX(0.62);
+  }
+  100% {
+    transform: scaleX(0.88);
+  }
+}
+
+@keyframes route-progress-done {
+  from {
+    transform: scaleX(0.88);
+    opacity: 1;
+  }
+  55% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.route-progress-loading {
+  animation: route-progress-grow 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.route-progress-finishing {
+  animation: route-progress-done 220ms ease-out forwards;
+}
+
+/* Onboarding step transitions (same-path search param updates). */
+@keyframes onboarding-step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes onboarding-step-backward {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes onboarding-card-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.onboarding-step-forward {
+  animation: onboarding-step-forward 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboarding-step-backward {
+  animation: onboarding-step-backward 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboarding-card-in {
+  animation: onboarding-card-in 200ms ease-out both;
+}
+
+/* Native View Transitions: never block rapid pointer navigation (Chromium's UA
+   stylesheet sets pointer-events: auto on ::view-transition-group(*)), and keep
+   normal blending so dark water gradients never flash bright during fades. */
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: normal;
+}
+
+/* Pin persistent /app navigation chrome only while transitioning inside /app
+   so idle pages keep zero extra stacking contexts. */
+:root:active-view-transition-type(app-tab, app-push, app-pop)
+  [data-vt='app-sidebar'] {
+  view-transition-name: app-sidebar;
+}
+
+:root:active-view-transition-type(app-tab, app-push, app-pop)
+  [data-vt='app-mobile-header'] {
+  view-transition-name: app-mobile-header;
+}
+
+:root:active-view-transition-type(app-tab, app-push, app-pop)
+  [data-vt='app-bottom-nav'] {
+  view-transition-name: app-bottom-nav;
+}
+
+::view-transition-group(app-sidebar),
+::view-transition-group(app-mobile-header) {
+  z-index: 20;
+  animation-duration: 0ms;
+}
+
+::view-transition-group(app-bottom-nav) {
+  z-index: 30;
+  animation-duration: 0ms;
+}
+
+/* Additive cross-fade inside an isolated pair keeps semi-transparent liquid
+   glass chrome at exact constant opacity (a*(1-t) + a*t = a) with zero blink
+   while the active nav pill transitions smoothly between tabs. */
+::view-transition-image-pair(app-sidebar),
+::view-transition-image-pair(app-mobile-header),
+::view-transition-image-pair(app-bottom-nav) {
+  isolation: isolate;
+}
+
+::view-transition-old(app-sidebar),
+::view-transition-old(app-mobile-header),
+::view-transition-old(app-bottom-nav) {
+  animation: vt-fade-out 150ms linear both;
+  mix-blend-mode: plus-lighter;
+}
+
+::view-transition-new(app-sidebar),
+::view-transition-new(app-mobile-header),
+::view-transition-new(app-bottom-nav) {
+  animation: vt-fade-in 150ms linear both;
+  mix-blend-mode: plus-lighter;
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-page-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.992);
+  }
+}
+
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-tab-y-out-forward {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes vt-tab-y-in-forward {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-tab-y-out-backward {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes vt-tab-y-in-backward {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-tab-x-out-forward {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes vt-tab-x-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vt-tab-x-out-backward {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes vt-tab-x-in-backward {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vt-push-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+
+@keyframes vt-push-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vt-pop-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+@keyframes vt-pop-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Cross-boundary full-page transitions (/ <-> /login <-> /app <-> /onboarding). */
+:root:active-view-transition-type(page-fade)::view-transition-old(root) {
+  animation: vt-page-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+:root:active-view-transition-type(page-fade)::view-transition-new(root) {
+  animation: vt-page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Neutral app-internal sibling switch. */
+:root:active-view-transition-type(app-tab)::view-transition-old(root) {
+  animation: vt-fade-out 150ms ease-out both;
+}
+
+:root:active-view-transition-type(app-tab)::view-transition-new(root) {
+  animation: vt-tab-y-in-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Directional app tab switches: horizontal on mobile (matches bottom nav),
+   gentle vertical flow on desktop (matches sidebar). */
+@media (max-width: 47.999rem) {
+  :root:active-view-transition-type(app-tab-forward)::view-transition-old(
+      root
+    ) {
+    animation: vt-tab-x-out-forward 160ms ease-out both;
+  }
+
+  :root:active-view-transition-type(app-tab-forward)::view-transition-new(
+      root
+    ) {
+    animation: vt-tab-x-in-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  :root:active-view-transition-type(app-tab-backward)::view-transition-old(
+      root
+    ) {
+    animation: vt-tab-x-out-backward 160ms ease-out both;
+  }
+
+  :root:active-view-transition-type(app-tab-backward)::view-transition-new(
+      root
+    ) {
+    animation: vt-tab-x-in-backward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (min-width: 48rem) {
+  :root:active-view-transition-type(app-tab-forward)::view-transition-old(
+      root
+    ) {
+    animation: vt-tab-y-out-forward 150ms ease-out both;
+  }
+
+  :root:active-view-transition-type(app-tab-forward)::view-transition-new(
+      root
+    ) {
+    animation: vt-tab-y-in-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  :root:active-view-transition-type(app-tab-backward)::view-transition-old(
+      root
+    ) {
+    animation: vt-tab-y-out-backward 150ms ease-out both;
+  }
+
+  :root:active-view-transition-type(app-tab-backward)::view-transition-new(
+      root
+    ) {
+    animation: vt-tab-y-in-backward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Hierarchical drill-in / drill-out (e.g. Debts list <-> Debt detail). */
+:root:active-view-transition-type(app-push)::view-transition-old(root) {
+  animation: vt-push-out 180ms ease-out both;
+}
+
+:root:active-view-transition-type(app-push)::view-transition-new(root) {
+  animation: vt-push-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:root:active-view-transition-type(app-pop)::view-transition-old(root) {
+  animation: vt-pop-out 180ms ease-out both;
+}
+
+:root:active-view-transition-type(app-pop)::view-transition-new(root) {
+  animation: vt-pop-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* One plain colour: liquid glass takes it for its own (button.tsx). */
 .btn-primary {
   background-color: var(--btn-a);
@@ -688,8 +1099,18 @@ body:has([role='dialog']) button[aria-label='Open TanStack Devtools'] {
     scroll-behavior: auto;
   }
 
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   .glass-float,
   .rise-in,
+  .route-progress-fill,
+  .onboarding-step-forward,
+  .onboarding-step-backward,
+  .onboarding-card-in,
   [data-slot='dialog-overlay'],
   [data-slot='alert-dialog-overlay'] {
     animation: none !important;
