@@ -14,6 +14,7 @@ import {
   assertUsdRate,
   roundMoney,
 } from '../../shared/fx'
+import { isRequestId, requestContent } from '../../shared/transaction-draft'
 import { requireActiveAccount } from './accounts'
 import { getCategories } from './categories'
 import {
@@ -31,6 +32,7 @@ import type {
   StoredAdjustPolarity,
   StoredClaimAction,
 } from '../../shared/claim'
+import type { TransactionPayload } from '../../shared/transaction-draft'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import type { ReadCtx } from './core'
@@ -552,4 +554,65 @@ export async function recordExpenseCorrection(
   }
   if (existing) await ctx.db.patch(existing._id, row)
   else await ctx.db.insert('expenseRules', row)
+}
+
+async function hashRequestContent(payload: TransactionPayload) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(requestContent(payload)),
+  )
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+/**
+ * Returns the transaction this user already posted under `requestId`, or null
+ * for a new request. Call it before validating: the first save may have made
+ * its own input invalid, for example by creating the debt it names.
+ *
+ * Reading the index here and inserting in the same mutation is what makes
+ * concurrent replays safe. Convex reruns the one that commits second.
+ */
+export async function findPostedTransaction(
+  ctx: ReadCtx,
+  userId: string,
+  requestId: string,
+  payload: TransactionPayload,
+) {
+  if (!isRequestId(requestId)) throw new Error('Invalid request ID')
+  const posted = await ctx.db
+    .query('postedRequests')
+    .withIndex('by_user_and_request', (q) =>
+      q.eq('userId', userId).eq('requestId', requestId),
+    )
+    .unique()
+  if (!posted) return null
+  if (!(await ctx.db.get(posted.transactionId))) {
+    throw new ConvexError(
+      'This entry was saved and then deleted. Start a new entry to log it again.',
+    )
+  }
+  if (posted.contentHash !== (await hashRequestContent(payload))) {
+    throw new ConvexError(
+      'This entry is already saved with different details. Close this and edit the saved entry instead.',
+    )
+  }
+  return posted.transactionId
+}
+
+/** Call in the mutation that posts the entry, so a rejected save records nothing. */
+export async function recordPostedRequest(
+  ctx: MutationCtx,
+  userId: string,
+  requestId: string,
+  payload: TransactionPayload,
+  transactionId: Id<'transactions'>,
+) {
+  await ctx.db.insert('postedRequests', {
+    userId,
+    requestId,
+    contentHash: await hashRequestContent(payload),
+    transactionId,
+  })
 }

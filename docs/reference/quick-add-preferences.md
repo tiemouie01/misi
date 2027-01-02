@@ -4,7 +4,7 @@
 
 ## Stored records
 
-Convex resolves the owner from the authenticated session. Both tables are
+Convex resolves the owner from the authenticated session. These tables are
 additive. Existing transactions require no backfill. A category reference is
 a category **key**. An account reference is an `accounts` document ID.
 
@@ -12,6 +12,11 @@ a category **key**. An account reference is an `accounts` document ID.
 | ---------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `expenseAliases` | `by_user_and_alias` on `userId, alias`                | Normalized `alias`, display `payee`, `categoryId`, `accountId` and owner. Each row points to one target.                 |
 | `expenseRules`   | `by_user_and_target` on `userId, accountId, payeeKey` | Owner, account, normalized payee key, display `payee`, `suggestedCategoryId`, chosen `categoryId`, `count` and `active`. |
+| `postedRequests` | `by_user_and_request` on `userId, requestId`          | Owner, request ID, a SHA-256 hash of the submitted fields and the `transactionId` it posted. One row per new entry.      |
+
+A `postedRequests` row stays after its transaction is deleted so that a late
+replay cannot post it again. Entries saved before this table existed, or without
+a request ID, have no row.
 
 The 90-day expense window does not expire these records. Bootstrap returns the
 owner’s aliases, including unavailable links so users can edit or remove them.
@@ -21,12 +26,12 @@ without deleting it.
 
 ## Mutations
 
-| Function under `api.misi` | Inputs and behavior                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `saveExpenseAlias`        | Supply `alias`, `payee`, `categoryId`, `accountId` and optionally `id` to edit. Returns the saved ID. Validates ownership and active references.       |
-| `deleteExpenseAlias`      | Supply the alias `id`. Deletes only an owned link.                                                                                                     |
-| `addTransaction`          | A new suggested expense may carry `suggestedCategoryId` alongside its final `categoryId`. The server updates correction state atomically with posting. |
-| `decideExpenseRule`       | Supply the rule `id` and `action` of `accept`, `decline` or `undo`. Checks ownership and state. Acceptance rechecks active references.                 |
+| Function under `api.misi` | Inputs and behavior                                                                                                                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saveExpenseAlias`        | Supply `alias`, `payee`, `categoryId`, `accountId` and optionally `id` to edit. Returns the saved ID. Validates ownership and active references.                                                                                                                       |
+| `deleteExpenseAlias`      | Supply the alias `id`. Deletes only an owned link.                                                                                                                                                                                                                     |
+| `addTransaction`          | A new suggested expense may carry `suggestedCategoryId` alongside its final `categoryId`. The server updates correction state atomically with posting. An optional `requestId` of 16 to 64 letters, digits, `-` or `_` makes a replay return the first transaction ID. |
+| `decideExpenseRule`       | Supply the rule `id` and `action` of `accept`, `decline` or `undo`. Checks ownership and state. Acceptance rechecks active references.                                                                                                                                 |
 
 [Alias matching](../../shared/expense-aliases.ts) trims and collapses whitespace
 and lowercases the alias. The server accepts a nonempty normalized alias up to
@@ -67,5 +72,7 @@ These switches control the client. The backend still prepares bootstrap data
 and enforces ownership. Disabling a feature preserves stored rows. To roll
 back, disable the affected behavior, rebuild, reload a fresh session and
 verify manual entry and balances. Re-enable after the [regression checks](../testing/intelligent-quick-add.md)
-pass. Release the schema and functions alongside the client using the
+pass. Request IDs have no switch. The field is optional on the server, so
+older clients keep working, but a server without it rejects saves from a newer
+client. Roll back the client first. Release the schema and functions alongside the client using the
 [existing deployment process](../../README.md#vercel-deployment).
