@@ -4,12 +4,18 @@ import {
   createFileRoute,
   Outlet,
   redirect,
+  useLocation,
   useNavigate,
+  useRouter,
 } from '@tanstack/react-router'
 import { useConvexAuth, useMutation } from 'convex/react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../convex/_generated/api'
+import {
+  APP_PRIMARY_ROUTES,
+  normalizePathname,
+} from '../../shared/page-transitions'
 import {
   AppBottomNav,
   AppMobileHeader,
@@ -115,14 +121,61 @@ function AppTaskOverlays({
 function AppLayout() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const router = useRouter()
+  const pathname = useLocation({ select: (location) => location.pathname })
   const convexAuth = useConvexAuth()
   const { task } = Route.useSearch()
   const { now } = Route.useLoaderData()
   const { data } = useSuspenseQuery(bootstrapQuery)
   const ensureDefaultCategories = useMutation(api.misi.ensureDefaultCategories)
   const requestedCategorySeed = useRef(false)
+  const preloadedPrimaryTabs = useRef(false)
+  const lastPathnameRef = useRef(pathname)
   const [setupError, setSetupError] = useState<string | null>(null)
   const categoryCount = data?.categories.length ?? 0
+
+  // Warm the sibling primary /app routes during idle time so first-tap
+  // mobile and quick desktop tab switches transition immediately without
+  // waiting on code chunks or Convex round-trips.
+  useEffect(() => {
+    if (preloadedPrimaryTabs.current || !data?.settings?.onboardedAt) return
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection
+    if (connection?.saveData) return
+    preloadedPrimaryTabs.current = true
+    const current = normalizePathname(pathname)
+    const warm = () => {
+      for (const to of APP_PRIMARY_ROUTES) {
+        if (to === current) continue
+        void router.preloadRoute({ to }).catch(() => {
+          // Best-effort prefetch; navigation still loads normally on demand.
+        })
+      }
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = globalThis.setTimeout(warm, 600)
+    return () => globalThis.clearTimeout(timer)
+  }, [data?.settings?.onboardedAt, pathname, router])
+
+  // Refresh the floating shell glass once a route transition settles so its
+  // refraction reflects the newly mounted page underneath.
+  useEffect(() => {
+    if (lastPathnameRef.current === pathname) return
+    lastPathnameRef.current = pathname
+    const timer = window.setTimeout(() => {
+      const hosts = document.querySelectorAll(
+        '[data-vt="app-mobile-header"] [data-glass-host], [data-vt="app-bottom-nav"][data-glass-host], [data-vt="app-sidebar"] [data-glass-host]',
+      )
+      for (const host of hosts) {
+        host.dispatchEvent(new Event('glass-measure'))
+      }
+    }, 280)
+    return () => window.clearTimeout(timer)
+  }, [pathname])
 
   // Convex only reports signed out once the auth server has said so, e.g.
   // the session expired while the tab was suspended. Every call would fail

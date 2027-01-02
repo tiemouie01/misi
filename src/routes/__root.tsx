@@ -12,9 +12,14 @@ import { useEffect } from 'react'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
 import appCss from '../styles.css?url'
+import { RouteProgressBar } from '#/components/route-progress-bar'
 import { Toaster } from '#/components/ui/sonner'
 import { TooltipProvider } from '#/components/ui/tooltip'
-import { authClient } from '#/lib/auth-client'
+import {
+  invalidateClientAuth,
+  resolveClientAuth,
+  syncClientAuth,
+} from '#/lib/client-auth'
 import { ConvexAuthProvider } from '#/lib/convex-auth'
 import { getToken } from '#/lib/auth-server'
 import { SPLASH_SCREENS } from '#/lib/splash-screens'
@@ -37,34 +42,17 @@ const getAuth = createServerFn({ method: 'GET' }).handler(
   async () => (await getToken()) ?? null,
 )
 
-/** The latest auth answer the client has seen, starting with SSR's. */
-let lastKnownAuth = false
-
 /**
  * SSR asks the server. Client navigations trust the Better Auth session the
- * page already holds, so a navigation as a phone resumes needs no network.
- * Without one, e.g. right after sign-in, they ask the server, and fall back
- * to the last answer if it can't be reached.
+ * page already holds, or a settled unauthenticated state from SSR, so route
+ * changes don't stall on redundant network checks.
  */
 const loadAuth = createIsomorphicFn()
   .server(async () => {
     const token = await getAuth()
     return { isAuthenticated: !!token, token }
   })
-  .client(async () => {
-    // The store is typed loosely; it holds what `useSession()` returns.
-    const session: ReturnType<typeof authClient.useSession> =
-      authClient.$store.atoms.session.get()
-    if (session.data) {
-      return { isAuthenticated: true, token: null }
-    }
-    try {
-      const token = await getAuth()
-      return { isAuthenticated: !!token, token }
-    } catch {
-      return { isAuthenticated: lastKnownAuth, token: null }
-    }
-  })
+  .client(() => resolveClientAuth(() => getAuth()))
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   beforeLoad: async (ctx) => {
@@ -155,8 +143,19 @@ function RootComponent() {
   useEffect(syncAppearance, [])
 
   useEffect(() => {
-    lastKnownAuth = context.isAuthenticated
+    syncClientAuth(context.isAuthenticated)
   }, [context.isAuthenticated])
+
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        invalidateClientAuth()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () =>
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [])
 
   useEffect(() => {
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -170,6 +169,7 @@ function RootComponent() {
       initialToken={context.token}
     >
       <TooltipProvider>
+        <RouteProgressBar />
         <Outlet />
         {/* `data-glass-skip`, here and on dialogs and the like: they float above
             the page, so liquid glass must not show them as behind it. */}

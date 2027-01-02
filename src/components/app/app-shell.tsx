@@ -303,6 +303,7 @@ export function AppSidebar({
   return (
     <aside
       aria-label="Menu"
+      data-vt="app-sidebar"
       className="fixed top-0 left-0 z-20 hidden h-dvh w-(--sidebar-width) p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex"
     >
       <div
@@ -431,6 +432,7 @@ export function AppMobileHeader() {
   return (
     <header
       data-glass-skip=""
+      data-vt="app-mobile-header"
       className="fixed inset-x-0 top-0 z-20 flex h-(--header-height) flex-col justify-end px-3 md:hidden"
     >
       <div
@@ -493,6 +495,7 @@ export function AppBottomNav() {
       aria-label="App"
       data-glass-skip=""
       data-glass-host=""
+      data-vt="app-bottom-nav"
       className="[--glass-tint:white] dark:[--glass-tint:var(--water-deep)] fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 grid h-16 grid-cols-[minmax(4.125rem,1fr)_1fr_minmax(3.75rem,1fr)_1fr_minmax(4.125rem,1fr)] items-center rounded-full border border-white/20 bg-white/42 dark:bg-(--ground-b)/50 px-1.5 shadow-[inset_0_1px_0_var(--inset-glint),0_10px_30px_rgba(3,29,34,0.32)] backdrop-blur-sm backdrop-contrast-70 dark:backdrop-contrast-100 dark:backdrop-brightness-85 backdrop-saturate-150 md:hidden"
     >
       <NavigationGlass />
